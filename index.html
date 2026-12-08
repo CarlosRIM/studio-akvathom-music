@@ -192,9 +192,55 @@ async function dbDel(store,id){ memStore[store]=memStore[store].filter(x=>x.id!=
 const memStore={drafts:[],takes:[],catalog:[]};
 function memUpsert(s,o){ const i=memStore[s].findIndex(x=>x.id===o.id); if(i>=0) memStore[s][i]=o; else memStore[s].push(o); }
 let warned=false; function persistWarn(){ if(!warned){ warned=true; toast("Este navegador não está guardando dados. Faça backup antes de fechar."); } }
+// Pede ao navegador para não apagar o estúdio quando o celular ficar sem espaço.
+async function askPersist(){
+  try{ if(navigator.storage?.persist){ S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } }catch{}
+}
+function daysSinceBackup(){ const t=Date.parse(lsGet("alv.lastBackup")); return isFinite(t) ? Math.floor((Date.now()-t)/86400000) : null; }
+
+/* ---------- ZIP simples (sem compressão), para backup com áudios ---------- */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRC_T[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+async function makeZip(entries){
+  const enc=new TextEncoder(), parts=[], central=[]; let offset=0;
+  for(const e of entries){
+    const crc=crc32(new Uint8Array(await e.blob.arrayBuffer())); const nm=enc.encode(e.name); const size=e.blob.size;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(12,0x21,true);
+    lh.setUint32(14,crc,true); lh.setUint32(18,size,true); lh.setUint32(22,size,true); lh.setUint16(26,nm.length,true);
+    parts.push(lh.buffer,nm,e.blob);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(14,0x21,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,size,true); ch.setUint32(24,size,true); ch.setUint16(28,nm.length,true); ch.setUint32(42,offset,true);
+    central.push(ch.buffer,nm);
+    offset+=30+nm.length+size;
+  }
+  const cdSize=central.reduce((s,p)=>s+p.byteLength,0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,entries.length,true); end.setUint16(10,entries.length,true); end.setUint32(12,cdSize,true); end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,end.buffer],{type:"application/zip"});
+}
+async function readZip(file){
+  const tailLen=Math.min(file.size,65557); const tail=new DataView(await file.slice(file.size-tailLen).arrayBuffer());
+  let p=-1; for(let i=tailLen-22;i>=0;i--) if(tail.getUint32(i,true)===0x06054b50){ p=i; break; }
+  if(p<0) throw err("zip");
+  const count=tail.getUint16(p+10,true), cdSize=tail.getUint32(p+12,true), cdOff=tail.getUint32(p+16,true);
+  const cd=new DataView(await file.slice(cdOff,cdOff+cdSize).arrayBuffer()); const dec=new TextDecoder(); const out=new Map(); let q=0;
+  for(let i=0;i<count;i++){
+    if(cd.getUint32(q,true)!==0x02014b50) throw err("zip");
+    const method=cd.getUint16(q+10,true), size=cd.getUint32(q+20,true), nl=cd.getUint16(q+28,true), xl=cd.getUint16(q+30,true), cl=cd.getUint16(q+32,true), lo=cd.getUint32(q+42,true);
+    const name=dec.decode(new Uint8Array(cd.buffer,q+46,nl));
+    if(method!==0) throw err("zip");
+    const lh=new DataView(await file.slice(lo,lo+30).arrayBuffer()); const start=lo+30+lh.getUint16(26,true)+lh.getUint16(28,true);
+    out.set(name,file.slice(start,start+size));
+    q+=46+nl+xl+cl;
+  }
+  return out;
+}
+function audioExt(t){ const m=/\.([a-z0-9]{2,4})$/i.exec(t.name||""); if(m) return m[1].toLowerCase(); const ty=t.type||""; return ty.includes("wav")?"wav":ty.includes("mp4")||ty.includes("m4a")?"m4a":ty.includes("ogg")?"ogg":"mp3"; }
 
 /* ---------- estado ---------- */
-const S = { drafts:[], takes:[], catalog:[], cur:null, tab:"escritor", cfg:false, lap:{ takeId:null, buffer:null, name:"" } };
+const S = { drafts:[], takes:[], catalog:[], cur:null, tab:"escritor", cfg:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
 const curDraft = () => S.drafts.find(d=>d.id===S.cur);
 const draftTakes = () => S.takes.filter(t=>t.projectId===S.cur).sort((a,b)=>a.number-b.number);
 function newDraft(extra){
@@ -474,7 +520,8 @@ function deleteProjectControl(){
   const b=h("button",{class:"danger ghost",type:"button"},"Apagar projeto");
   b.onclick=()=>{ box.textContent=""; box.append(h("span",{class:"confirm"},"Apagar projeto e seus takes?",
     h("button",{class:"danger",type:"button",onclick:async()=>{
-      const id=S.cur; for(const t of S.takes.filter(t=>t.projectId===id)) await dbDel("takes",t.id);
+      const id=S.cur; for(const t of S.takes.filter(t=>t.projectId===id)){ await dbDel("takes",t.id); freeUrl(t.id); }
+      if(S.takes.some(t=>t.projectId===id&&t.id===S.lap.takeId)){ S.lap.takeId=null; S.lap.buffer=null; }
       S.takes=S.takes.filter(t=>t.projectId!==id); await dbDel("drafts",id); S.drafts=S.drafts.filter(x=>x.id!==id);
       if(!S.drafts.length){ const n=newDraft({title:"Nova faixa"}); S.drafts.push(n); await dbPut("drafts",n); }
       S.cur=S.drafts[0].id; render(); toast("Projeto apagado"); }},"Sim, apagar"),
@@ -534,6 +581,17 @@ async function importTakes(files, extra){
 /* ---------- SALA TAKES ---------- */
 const urls=new Map();
 function urlFor(t){ if(!urls.has(t.id)) urls.set(t.id,URL.createObjectURL(t.blob)); return urls.get(t.id); }
+function freeUrl(id){ const u=urls.get(id); if(u){ URL.revokeObjectURL(u); urls.delete(id); } }
+function freeAllUrls(){ for(const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
+// Apaga um take; se era o principal, o melhor take que sobrar vira o novo principal.
+async function removeTake(t){
+  await dbDel("takes",t.id); S.takes=S.takes.filter(x=>x.id!==t.id); freeUrl(t.id);
+  if(S.lap.takeId===t.id){ S.lap.takeId=null; S.lap.buffer=null; }
+  if(t.main){
+    const rest=S.takes.filter(x=>x.projectId===t.projectId).sort((a,b)=>(b.rating-a.rating)||(b.favorite-a.favorite)||(a.number-b.number));
+    if(rest.length){ rest[0].main=true; await dbPut("takes",rest[0]); toast("Take #"+rest[0].number+" agora é o principal"); }
+  }
+}
 function stopAll(){ document.querySelectorAll("audio").forEach(a=>a.pause()); stopPreview(); if("speechSynthesis" in window) speechSynthesis.cancel(); }
 const ab={a:null,b:null,live:"a"};
 function roomTakes(root){
@@ -568,11 +626,11 @@ function roomTakes(root){
     const actions=h("div",{class:"row"},
       h("button",{type:"button",class:"icon",onclick:async()=>{ t.favorite=!t.favorite; await dbPut("takes",t); render(); }}, t.favorite?"♥ Favorito":"♡ Favoritar"),
       t.main?null:h("button",{type:"button",class:"icon",onclick:async()=>{ for(const x of list){ x.main=x.id===t.id; await dbPut("takes",x);} render(); }},"Tornar principal"),
-      h("button",{type:"button",class:"icon",onclick:()=>{ S.lap.takeId=t.id; S.lap.buffer=null; go("lapidador"); }},"Lapidar"),
+      h("button",{type:"button",class:"icon",onclick:()=>{ if(S.lap.takeId!==t.id) resetLap(); S.lap.takeId=t.id; S.lap.buffer=null; go("lapidador"); }},"Lapidar"),
       h("button",{type:"button",class:"icon",onclick:async()=>{ await addToCatalog(t); go("catalogo"); }},"→ Catálogo"));
     const delBox=h("div",{class:"row"});
     const delB=h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ delBox.textContent=""; delBox.append(h("span",{class:"confirm"},"Apagar Take #"+t.number+"?",
-      h("button",{class:"danger",type:"button",onclick:async()=>{ await dbDel("takes",t.id); S.takes=S.takes.filter(x=>x.id!==t.id); render(); }},"Apagar"),
+      h("button",{class:"danger",type:"button",onclick:async()=>{ await removeTake(t); render(); }},"Apagar"),
       h("button",{type:"button",onclick:()=>render()},"Cancelar"))); }},"Apagar");
     delBox.append(delB);
     wrap.append(h("article",{class:"take"+(t.main?" main":"")},
@@ -584,7 +642,9 @@ function roomTakes(root){
 }
 
 /* ---------- SALA LAPIDADOR ---------- */
-const L = { gain:100, low:0, mid:0, high:0, start:0, end:0, fin:0.5, fout:2, limiter:true };
+const L_DEFAULT = { gain:100, low:0, mid:0, high:0, start:0, end:0, fin:0.5, fout:2, limiter:true };
+const L = { ...L_DEFAULT };
+function resetLap(){ Object.assign(L,L_DEFAULT); }
 let actx=null, prevSrc=null;
 function getCtx(){ return actx ||= new (window.AudioContext||window.webkitAudioContext)(); }
 function stopPreview(){ try{ prevSrc?.stop(); }catch{} prevSrc=null; const b=document.getElementById("prevBtn"); if(b) b.textContent="▶ Ouvir prévia"; }
@@ -641,8 +701,8 @@ function roomLapidador(root){
   const list=draftTakes(); const wrap=h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 4 · Lapidador","Acabamento no próprio celular","Volume, equalizador de 3 bandas, corte e fades. Tudo roda aqui no aparelho, sem custo de API."));
   const status=h("div",{class:"status"});
-  const file=h("input",{type:"file",accept:"audio/*,.mp3,.wav,.m4a",hidden:true,id:"lapFile",onchange:async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; await importTakes([f]); const t=draftTakes().at(-1); S.lap.takeId=t.id; S.lap.buffer=null; render(); }});
-  const sel=h("select",{id:"lapSel","aria-label":"Take para lapidar",onchange:e=>{ S.lap.takeId=e.target.value; S.lap.buffer=null; stopPreview(); render(); }},
+  const file=h("input",{type:"file",accept:"audio/*,.mp3,.wav,.m4a",hidden:true,id:"lapFile",onchange:async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; await importTakes([f]); const t=draftTakes().at(-1); resetLap(); S.lap.takeId=t.id; S.lap.buffer=null; render(); }});
+  const sel=h("select",{id:"lapSel","aria-label":"Take para lapidar",onchange:e=>{ resetLap(); S.lap.takeId=e.target.value; S.lap.buffer=null; stopPreview(); render(); }},
     h("option",{value:"",text:list.length?"Escolha um take…":"Nenhum take neste projeto"}), list.map(t=>h("option",{value:t.id,text:"Take #"+t.number+(t.main?" (principal)":"")+" · "+t.name,selected:t.id===S.lap.takeId})));
   wrap.append(h("section",{class:"panel"},h("div",{class:"row"},sel),h("div",{class:"row"},file,h("button",{type:"button",onclick:()=>file.click()},"Abrir áudio do celular (.mp3/.wav)")),status));
   const t=list.find(x=>x.id===S.lap.takeId);
@@ -716,23 +776,57 @@ async function addToCatalog(t){
 function shrinkImage(file){
   return new Promise((res,rej)=>{ const img=new Image(); const u=URL.createObjectURL(file);
     img.onload=()=>{ const s=600, c=document.createElement("canvas"); c.width=c.height=s; const x=c.getContext("2d");
-      const m=Math.min(img.width,img.height); x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg",0.85)); };
+      const m=Math.min(img.width,img.height); x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s); URL.revokeObjectURL(u); res({thumb:c.toDataURL("image/jpeg",0.85),w:img.width,h:img.height}); };
     img.onerror=rej; img.src=u; });
 }
 function blobToB64(b){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); }); }
 async function b64ToBlob(u){ return await (await fetch(u)).blob(); }
+let backupBusy=false;
 async function exportBackup(withAudio){
-  const takes=[]; for(const t of S.takes){ const {blob,...rest}=t; takes.push(withAudio?{...rest,audioDataUrl:await blobToB64(blob)}:rest); }
-  const data={app:"Estúdio Alvathom Music",version:1,exportedAt:now(),drafts:S.drafts,takes,catalog:S.catalog};
-  const stamp=new Date().toISOString().slice(0,10);
-  await saveFile(`alvathom-backup-${stamp}${withAudio?"-com-audios":""}.json`,JSON.stringify(data,null,1));
+  if(backupBusy) return; backupBusy=true;
+  try{
+    const stamp=new Date().toLocaleDateString("sv-SE");
+    const takes=S.takes.map(({blob,...rest})=>withAudio?{...rest,audioFile:"audios/"+rest.id+"."+audioExt(rest)}:rest);
+    const catalog=S.catalog.map(({coverBlob,...rest})=>withAudio&&coverBlob?{...rest,coverFile:"capas/"+rest.id+".img",coverType:coverBlob.type||"image/jpeg"}:rest);
+    const data={app:"Estúdio Alvathom Music",version:2,exportedAt:now(),drafts:S.drafts,takes,catalog};
+    let ok;
+    if(!withAudio){
+      ok=await saveFile(`alvathom-backup-${stamp}.json`,JSON.stringify(data,null,1));
+    } else {
+      toast("Preparando backup com áudios… não feche o app.");
+      const entries=[{name:"backup.json",blob:new Blob([JSON.stringify(data,null,1)],{type:"application/json"})}];
+      for(const t of S.takes) if(t.blob) entries.push({name:"audios/"+t.id+"."+audioExt(t),blob:t.blob});
+      for(const c of S.catalog) if(c.coverBlob) entries.push({name:"capas/"+c.id+".img",blob:c.coverBlob});
+      ok=await saveFile(`alvathom-backup-${stamp}-com-audios.zip`,await makeZip(entries));
+    }
+    if(ok){ lsSet("alv.lastBackup",now()); if(S.tab==="catalogo") render(); }
+  }catch{ toast("Não deu para gerar o backup. Tente o backup só dos dados."); }
+  finally{ backupBusy=false; }
 }
 async function importBackup(file){
   try{
-    const data=JSON.parse(await file.text()); if(!data||!Array.isArray(data.drafts)) throw 0;
+    let data, files=null;
+    const head=new Uint8Array(await file.slice(0,2).arrayBuffer());
+    if(head[0]===0x50&&head[1]===0x4B){ files=await readZip(file); const j=files.get("backup.json"); if(!j) throw 0; data=JSON.parse(await j.text()); }
+    else data=JSON.parse(await file.text());
+    if(!data||!Array.isArray(data.drafts)) throw 0;
+    toast("Restaurando…");
     for(const d of data.drafts){ await dbPut("drafts",d); }
-    for(const t of data.takes||[]){ if(!t.audioDataUrl && !S.takes.find(x=>x.id===t.id)) continue; const {audioDataUrl,...rest}=t; const blob=audioDataUrl?await b64ToBlob(audioDataUrl):S.takes.find(x=>x.id===t.id).blob; await dbPut("takes",{...rest,blob}); }
-    for(const c of data.catalog||[]) await dbPut("catalog",c);
+    for(const t of data.takes||[]){
+      const {audioDataUrl,audioFile,...rest}=t; const local=S.takes.find(x=>x.id===t.id);
+      let blob=null;
+      if(audioFile&&files?.get(audioFile)) blob=new Blob([files.get(audioFile)],{type:t.type||"audio/mpeg"});
+      else if(audioDataUrl) blob=await b64ToBlob(audioDataUrl);
+      else if(local) blob=local.blob;
+      if(!blob) continue;
+      await dbPut("takes",{...rest,blob});
+    }
+    for(const c of data.catalog||[]){
+      const {coverFile,coverType,...rest}=c; const local=S.catalog.find(x=>x.id===c.id);
+      const coverBlob = coverFile&&files?.get(coverFile) ? new Blob([files.get(coverFile)],{type:coverType||"image/jpeg"}) : (local?.coverBlob||null);
+      await dbPut("catalog",coverBlob?{...rest,coverBlob}:rest);
+    }
+    freeAllUrls(); S.lap.takeId=null; S.lap.buffer=null;
     await loadAll(); render(); toast("Backup restaurado");
   }catch{ toast("Arquivo de backup inválido."); }
 }
@@ -747,7 +841,12 @@ function roomCatalogo(root){
   for(const tr of list){
     const take=S.takes.find(t=>t.id===tr.takeId);
     const cov=tr.coverDataUrl ? h("img",{class:"cover",src:tr.coverDataUrl,alt:"Capa de "+tr.title}) : h("div",{class:"cover",text:"sem capa"});
-    const covIn=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{ const f=e.target.files[0]; if(!f) return; try{ tr.coverDataUrl=await shrinkImage(f); tr.updatedAt=now(); await dbPut("catalog",tr); render(); }catch{ toast("Imagem não pôde ser lida."); } }});
+    const covIn=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+      try{ const r=await shrinkImage(f); tr.coverDataUrl=r.thumb; tr.coverBlob=f; tr.coverW=r.w; tr.coverH=r.h; tr.updatedAt=now(); await dbPut("catalog",tr); render();
+        toast(r.w>=3000&&r.h>=3000&&r.w===r.h ? "Capa salva em "+r.w+"×"+r.h+" ✓ pronta para lançar" : "Capa salva ("+r.w+"×"+r.h+"). Para lançar, as plataformas pedem 3000×3000 quadrada."); }
+      catch{ toast("Imagem não pôde ser lida."); } }});
+    const covInfo = tr.coverBlob ? h("span",{class:"chip mono"+(tr.coverW>=3000&&tr.coverW===tr.coverH?" brass":""),text:(tr.coverW||"?")+"×"+(tr.coverH||"?")}) : null;
+    const covDl = tr.coverBlob ? h("button",{type:"button",class:"icon",onclick:()=>{ const ext=(tr.coverBlob.type||"").includes("png")?".png":".jpg"; saveFile((tr.title||"capa").replace(/[^\p{L}\p{N} _-]/gu,"")+" capa"+ext,tr.coverBlob); }},"⤓ Capa original") : null;
     const isrcIn=h("input",{type:"text",value:tr.isrc,"aria-label":"ISRC",class:"mono",onchange:async e=>{ const n=normalizeIsrc(e.target.value); if(!n){ toast("ISRC precisa ter 12 caracteres: país, registrante, ano e 5 números."); e.target.value=tr.isrc; return; } tr.isrc=n; e.target.value=n; await dbPut("catalog",tr); toast("ISRC atualizado"); }});
     const tit=h("input",{type:"text",value:tr.title,"aria-label":"Título",onchange:async e=>{ tr.title=e.target.value; await dbPut("catalog",tr); }});
     const art=h("input",{type:"text",value:tr.artist,"aria-label":"Artista",onchange:async e=>{ tr.artist=e.target.value; await dbPut("catalog",tr); }});
@@ -758,7 +857,7 @@ function roomCatalogo(root){
       h("div",{class:"body"},
         h("div",{class:"isrc",text:tr.isrc}),
         h("div",{class:"grid"},h("label",{class:"f"},"Título",tit),h("label",{class:"f"},"Artista",art),h("label",{class:"f"},"ISRC",isrcIn)),
-        h("div",{class:"row"},h("span",{class:"chip",text:tr.genreSpace}),h("span",{class:"chip mono",text:tr.bpm+" BPM"}),h("span",{class:"chip",text:tr.musicalKey}),h("span",{class:"chip",text:tr.takeLabel})),
+        h("div",{class:"row"},h("span",{class:"chip",text:tr.genreSpace}),h("span",{class:"chip mono",text:tr.bpm+" BPM"}),h("span",{class:"chip",text:tr.musicalKey}),h("span",{class:"chip",text:tr.takeLabel}),covInfo),
         take?h("audio",{controls:true,preload:"none",src:urlFor(take)}):h("p",{class:"small muted",text:"Áudio não está neste aparelho (restaure um backup com áudios)."}),
         h("details",null,h("summary",{text:"Prompt de capa, estilo e letra"}),
           h("div",{class:"labelbar"},h("span",{class:"small muted",text:"Prompt de capa (3000×3000)"}),h("button",{type:"button",class:"icon",onclick:()=>copy(tr.coverPrompt)},"Copiar")),
@@ -767,14 +866,20 @@ function roomCatalogo(root){
           h("div",{class:"copybox mono",text:tr.stylePrompt||"—"}),
           h("div",{class:"labelbar",style:"margin-top:8px"},h("span",{class:"small muted",text:"Letra"}),h("button",{type:"button",class:"icon",onclick:()=>copy(tr.lyrics)},"Copiar")),
           h("div",{class:"copybox",text:tr.lyrics||"(instrumental)"})),
-        h("div",{class:"row"},take?h("button",{type:"button",class:"icon",onclick:()=>saveFile((tr.title||"faixa").replace(/[^\p{L}\p{N} _-]/gu,"")+" "+tr.isrc+(take.type.includes("wav")?".wav":".mp3"),take.blob)},"⤓ Baixar áudio"):null,delBox)))
+        h("div",{class:"row"},take?h("button",{type:"button",class:"icon",onclick:()=>saveFile((tr.title||"faixa").replace(/[^\p{L}\p{N} _-]/gu,"")+" "+tr.isrc+(take.type.includes("wav")?".wav":".mp3"),take.blob)},"⤓ Baixar áudio"):null,covDl,delBox)))
     );
   }
   wrap.append(panel);
-  const imp=h("input",{type:"file",accept:"application/json,.json",hidden:true,onchange:e=>{ const f=e.target.files[0]; e.target.value=""; if(f) importBackup(f); }});
+  const imp=h("input",{type:"file",accept:"application/json,.json,application/zip,.zip",hidden:true,onchange:e=>{ const f=e.target.files[0]; e.target.value=""; if(f) importBackup(f); }});
+  const days=daysSinceBackup();
   wrap.append(h("section",{class:"panel"},
     h("h3",{text:"Backup"}),
     h("p",{class:"small muted",text:"Tudo fica guardado só neste celular, neste navegador. Limpar dados do navegador apaga o estúdio. Faça backup com frequência e guarde no Drive."}),
+    h("div",{class:"row"},
+      h("span",{class:"chip"+(S.persisted?" brass":""),text:S.persisted?"🔒 Armazenamento protegido":"⚠ Armazenamento não protegido"}),
+      h("span",{class:"chip",text: days===null?"Nenhum backup feito ainda": days===0?"Último backup: hoje":"Último backup: há "+days+" dia"+(days>1?"s":"")})),
+    S.persisted ? null : h("p",{class:"small muted",text:"Para o Android não apagar o estúdio quando faltar espaço, instale o app na tela inicial (⚙ lá em cima). Até lá, o backup é sua garantia."}),
+    h("p",{class:"small muted",text:"\"Backup com áudios\" gera um arquivo .zip com dados, takes e capas originais."}),
     h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(false)},"⤓ Backup dos dados"),h("button",{type:"button",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup")),
     h("p",{class:"small muted",text:"Sobre o ISRC: o código BR-AVT é interno, para organizar. Para lançar nas plataformas, use o ISRC que sua distribuidora ou associação (UBC, Abramus etc.) emitir e troque no campo acima."})));
   root.append(wrap);
@@ -821,7 +926,10 @@ async function loadAll(){
     try{ const wav=await makeDemoTake(); await importTakes([new File([wav],"groove de exemplo 96 BPM.wav",{type:"audio/wav"})],{demo:true,main:true}); }catch{}
   }
   if(!S.drafts.find(d=>d.id===S.cur)) S.cur=S.drafts.slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""))[0].id;
+  await askPersist();
   render();
+  const days=daysSinceBackup(), hasWork=S.takes.some(t=>!t.demo)||S.drafts.length>1;
+  if(hasWork && (days===null||days>=7)) setTimeout(()=>toast(days===null?"Você ainda não fez backup. Vá em Catálogo → Backup.":"Faz "+days+" dias sem backup. Vá em Catálogo → Backup."),1200);
 })();
 })();
 </script>
