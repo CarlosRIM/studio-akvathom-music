@@ -5,63 +5,80 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Estúdio Alvathom Music</title>
 <meta name="description" content="Estúdio musical pessoal no celular: Escritor com IA, pacote para o Suno, comparador de takes, Lapidador de áudio e catálogo com ISRC.">
-<meta name="theme-color" content="#5b2a5e">
+<meta name="theme-color" content="#0e0a13">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 /* Layout: console de estúdio em uma coluna, salas trocadas por uma barra fixa embaixo (polegar). */
+/* Identidade Alvathom: estúdio à noite, dourado champanhe e roxo da marca. */
 :root{
-  --bg:#f6f2ee; --panel:#fffdfb; --ink:#231a26; --muted:#6c5f6e; --line:#e3d9d3;
-  --brass:#b06a12; --brass-ink:#fff8ee; --plum:#5b2a5e; --soft:#f1e6db;
-  --ok:#2f7a4f; --warn:#a4560f; --bad:#b3343a;
-  --wave:#5b2a5e; --wave-dim:#cbbccc;
+  --bg:#0e0a13; --panel:#18111f; --panel-2:#1f1628; --ink:#f5eee4; --muted:#a99bb0; --line:#2e2338;
+  --brass:#d9b26f; --brass-2:#b8873c; --brass-ink:#1a1206; --plum:#b98ad6; --plum-deep:#4b2463; --soft:#251b2f;
+  --ok:#7fd6a2; --warn:#f0c070; --bad:#ff8f97;
+  --wave:#d9b26f; --wave-dim:#3b2f46;
+  --gold:linear-gradient(135deg,#f1d9a4 0%,#d9b26f 45%,#b8873c 100%);
+  --f-brand:"Cormorant Garamond",Georgia,"Times New Roman",serif;
   --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
   --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
-  --r:12px; color-scheme:light;
+  --r:16px; color-scheme:dark;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#17121a; --panel:#211a25; --ink:#f3ebe6; --muted:#ad9fae; --line:#382d3c;
-  --brass:#e7a23f; --brass-ink:#1d1405; --plum:#d9a6dc; --soft:#2b2130;
-  --ok:#6fcf97; --warn:#f0b462; --bad:#ff8a8f; --wave:#e7a23f; --wave-dim:#4a3d4e; color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 img{max-width:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;min-height:100vh;
+  background:
+    radial-gradient(120% 60% at 50% -10%,rgba(124,58,160,.38) 0%,rgba(124,58,160,0) 60%),
+    radial-gradient(80% 40% at 100% 0%,rgba(217,178,111,.10) 0%,rgba(217,178,111,0) 60%),
+    var(--bg) fixed;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   padding-block:0 calc(84px + env(safe-area-inset-bottom,0px))}
 .wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
-header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:calc(18px + env(safe-area-inset-top,0px));flex-wrap:wrap}
-.brand{display:flex;flex-direction:column;gap:2px;min-width:0}
-.brand small{font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass)}
-h1{font-family:var(--f-display);font-weight:800;font-size:clamp(26px,7vw,38px);line-height:1;margin:0;letter-spacing:-.02em;text-wrap:balance}
-h2{font-family:var(--f-display);font-weight:700;font-size:22px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+header.top{display:flex;flex-direction:column;gap:14px;padding-top:calc(22px + env(safe-area-inset-top,0px))}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:48px;height:48px;flex:none;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#5a2b78,#2a1338);border:1px solid rgba(217,178,111,.45);
+  box-shadow:0 6px 20px rgba(124,58,160,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.logo svg{width:30px;height:30px}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+h1{font-family:var(--f-brand);font-weight:700;font-size:clamp(30px,9vw,40px);line-height:.95;margin:0;letter-spacing:.06em;
+  background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.tagline{font-family:var(--f-brand);font-style:italic;font-size:17px;color:var(--plum);margin-top:-6px}
+h2{font-family:var(--f-display);font-weight:700;font-size:24px;margin:0;letter-spacing:-.01em;text-wrap:balance}
 h3{font-family:var(--f-display);font-weight:700;font-size:16px;margin:0}
 p{margin:0}
 a{color:var(--brass)}
 .muted{color:var(--muted)}
 .small{font-size:13px}
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
-.proj-pick{display:flex;gap:8px;align-items:center;min-width:0;flex:1 1 220px;justify-content:flex-end}
-.proj-pick select{max-width:100%;min-width:0;flex:1}
-.room-head{display:flex;flex-direction:column;gap:4px}
-.room-head .eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.panel.cfg{border-color:var(--brass)}
+.proj-pick{display:flex;gap:8px;align-items:center;min-width:0;padding:6px;border-radius:999px;background:rgba(24,17,31,.7);border:1px solid var(--line)}
+.proj-pick select{max-width:100%;min-width:0;flex:1;border:none;background:transparent;border-radius:999px;padding:8px 12px;font-weight:600}
+.room-head{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.room-head .eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--brass);display:flex;align-items:center;gap:8px}
+.room-head .eyebrow::before{content:"";width:18px;height:1px;background:var(--brass)}
+.panel{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0;
+  box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04)}
+.panel.cfg{border-color:rgba(217,178,111,.55)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em;min-width:0}
-input[type=text],input[type=number],input[type=password],select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 11px;width:100%;min-width:0}
+input[type=text],input[type=number],input[type=password],select,textarea{font:inherit;font-size:15px;color:var(--ink);background:rgba(10,7,14,.65);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-width:0;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:rgba(217,178,111,.6);box-shadow:0 0 0 3px rgba(217,178,111,.12);outline:none}
+select option{background:var(--panel);color:var(--ink)}
 textarea{resize:vertical;min-height:90px;line-height:1.55}
 textarea.lyrics{min-height:240px;font-family:var(--f-mono);font-size:13.5px}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row.between{justify-content:space-between}
-button{font:inherit;font-size:14px;font-weight:600;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px}
-button:hover{border-color:var(--muted)}
-button.primary{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+button{font:inherit;font-size:14px;font-weight:600;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:42px;transition:border-color .15s,transform .1s,box-shadow .15s}
+button:hover{border-color:rgba(217,178,111,.5)}
+button:active{transform:scale(.97)}
+button.primary{background:var(--gold);color:var(--brass-ink);border-color:transparent;box-shadow:0 6px 18px rgba(217,178,111,.25)}
+button.primary:hover{box-shadow:0 8px 24px rgba(217,178,111,.38)}
 button.ghost{background:transparent}
 button.danger{color:var(--bad)}
 button[disabled]{opacity:.5;cursor:not-allowed}
@@ -69,7 +86,7 @@ button.icon{padding:8px 11px}
 .mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
 .labelbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .chip{font-family:var(--f-mono);font-size:11px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
-.chip.brass{background:var(--brass);color:var(--brass-ink)}
+.chip.brass{background:var(--gold);color:var(--brass-ink)}
 .chip.ok{color:var(--ok)}
 .status{font-size:13px;color:var(--muted);min-height:20px}
 .status.err{color:var(--bad)}
@@ -102,13 +119,14 @@ input[type=range]{width:100%;accent-color:var(--brass);min-width:0}
 details summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
 details[open] summary{margin-bottom:8px}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(18,12,24,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(217,178,111,.18);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 nav.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 nav.tabs button{border:none;border-radius:0;background:none;flex-direction:column;gap:2px;padding:9px 2px 10px;min-height:62px;font-size:11px;font-weight:600;color:var(--muted);justify-content:center;position:relative}
 nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button[aria-current="page"]{color:var(--brass)}
-nav.tabs button[aria-current="page"]::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--brass)}
+nav.tabs button[aria-current="page"] svg{filter:drop-shadow(0 0 8px rgba(217,178,111,.55))}
+nav.tabs button[aria-current="page"]::before{content:"";position:absolute;top:0;width:34px;height:3px;border-radius:0 0 3px 3px;background:var(--gold);box-shadow:0 0 12px rgba(217,178,111,.6)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;max-width:calc(100% - 32px);text-align:center}
 .partial{font-style:italic;color:var(--muted);font-size:13px}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--bad)}
@@ -119,7 +137,11 @@ nav.tabs button[aria-current="page"]::before{content:"";position:absolute;top:0;
 
 <div class="wrap">
   <header class="top">
-    <div class="brand"><small>Uso pessoal · Samba Rock e cia.</small><h1>Estúdio Alvathom Music</h1></div>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d9a4"/><stop offset=".5" stop-color="#d9b26f"/><stop offset="1" stop-color="#b8873c"/></linearGradient></defs><g fill="url(#lg)"><rect x="3" y="12" width="3" height="8" rx="1.5"/><rect x="8" y="8" width="3" height="16" rx="1.5"/><rect x="13" y="4" width="3" height="24" rx="1.5"/><rect x="18" y="9" width="3" height="14" rx="1.5"/><rect x="23" y="6" width="3" height="20" rx="1.5"/><rect x="28" y="13" width="2.5" height="6" rx="1.25"/></g></svg></div>
+      <div class="brand-txt"><h1>ALVATHOM</h1><small>Estúdio · Music</small></div>
+    </div>
+    <p class="tagline">Música que toca almas</p>
     <div class="proj-pick">
       <select id="projSel" aria-label="Projeto atual"></select>
       <button class="icon" id="newProj" title="Novo projeto" aria-label="Novo projeto">＋ Novo</button>
