@@ -425,14 +425,14 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 /* ---------- configurações ---------- */
 function cfgPanel(){
   const hasG=!!groqKey(), hasM=!!gemKey();
-  const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:"Cole aqui a chave (gsk_… ou AIza…)"});
+  const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:"Cole aqui a chave (Groq ou Gemini)"});
   const st=h("div",{class:"status"});
   const save=h("button",{class:"primary",type:"button",onclick:()=>{
     const v=inp.value.trim();
     let key=null, name="";
     if(/^gsk_[A-Za-z0-9]{20,}$/.test(v)){ key=KEY_LS; name="da Groq"; }
-    else if(/^AIza[0-9A-Za-z_-]{20,}$/.test(v)){ key="alv.gemKey"; name="do Gemini"; }
-    if(!key){ st.className="status err"; st.textContent="Não reconheci a chave. A da Groq começa com gsk_ e a do Gemini com AIza. Confira se copiou ela inteira."; return; }
+    else if(/^[A-Za-z0-9_.\-]{20,}$/.test(v)){ key="alv.gemKey"; name="do Gemini"; }
+    if(!key){ st.className="status err"; st.textContent="Não reconheci a chave. Ela parece incompleta ou com espaço no meio. Volte ao site e use o botão de copiar."; return; }
     if(lsSet(key,v)){ inp.value=""; toast("Chave "+name+" salva neste aparelho"); render(); }
     else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; }
   }},"Salvar chave");
@@ -1076,7 +1076,7 @@ function proAgents(wrap){
   if(msgs.length) clr.append(h("button",{type:"button",class:"icon ghost",onclick:()=>{ clr.textContent=""; clr.append(h("span",{class:"confirm"},"Apagar esta conversa?",h("button",{type:"button",class:"danger",onclick:()=>{ saveChat(id,[]); render(); }},"Apagar"),h("button",{type:"button",onclick:()=>render()},"Cancelar"))); }},"Limpar conversa"));
   const eng=store.get("alv.eng","auto");
   const engSel=h("select",{id:"aiEng",onchange:e=>{ store.set("alv.eng",e.target.value==="auto"?"":e.target.value); toast("Motor de IA trocado"); }},[["auto","Automático"],["groq","Groq (chave nas Configurações)"],["gemini","Gemini (chave própria)"]].map(([v,t])=>h("option",{value:v,text:t,selected:eng===v})));
-  const keyIn=h("input",{type:"password",id:"gemKey",autocomplete:"off",placeholder:store.get("alv.gemKey","")?"Chave salva neste aparelho":"AIza…",onchange:e=>{ store.set("alv.gemKey",e.target.value.trim()); e.target.value=""; toast("Chave do Gemini guardada neste aparelho"); render(); }});
+  const keyIn=h("input",{type:"password",id:"gemKey",autocomplete:"off",placeholder:store.get("alv.gemKey","")?"Chave salva neste aparelho":"AQ.… ou AIza…",onchange:e=>{ store.set("alv.gemKey",e.target.value.trim()); e.target.value=""; toast("Chave do Gemini guardada neste aparelho"); render(); }});
   const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel","gemini-3.8-flash"),onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
   wrap.append(
     h("section",{class:"panel"},pick),
