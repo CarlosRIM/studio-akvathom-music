@@ -66,7 +66,7 @@ a{color:var(--brass)}
 .panel.cfg{border-color:rgba(217,178,111,.55)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em;min-width:0}
-input[type=text],input[type=number],input[type=password],select,textarea{font:inherit;font-size:15px;color:var(--ink);background:rgba(10,7,14,.65);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-width:0;transition:border-color .15s,box-shadow .15s}
+input[type=text],input[type=number],input[type=password],input[type=url],input[type=date],select,textarea{font:inherit;font-size:15px;color:var(--ink);background:rgba(10,7,14,.65);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-width:0;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{border-color:rgba(217,178,111,.6);box-shadow:0 0 0 3px rgba(217,178,111,.12);outline:none}
 select option{background:var(--panel);color:var(--ink)}
 textarea{resize:vertical;min-height:90px;line-height:1.55}
@@ -121,7 +121,7 @@ details[open] summary{margin-bottom:8px}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(18,12,24,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(217,178,111,.18);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-nav.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
 nav.tabs button{border:none;border-radius:0;background:none;flex-direction:column;gap:2px;padding:9px 2px 10px;min-height:62px;font-size:11px;font-weight:600;color:var(--muted);justify-content:center;position:relative}
 nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button[aria-current="page"]{color:var(--brass)}
@@ -130,6 +130,32 @@ nav.tabs button[aria-current="page"]::before{content:"";position:absolute;top:0;
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;max-width:calc(100% - 32px);text-align:center}
 .partial{font-style:italic;color:var(--muted);font-size:13px}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--bad)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.seg button{flex:none}
+.seg button[aria-selected="true"]{background:var(--plum);color:var(--brass-ink);border-color:var(--plum)}
+.coverwrap{display:flex;justify-content:center}
+canvas.coverprev{width:100%;max-width:420px;aspect-ratio:1;height:auto;border-radius:10px;border:1px solid var(--line);display:block}
+.meter{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.meter i{display:block;height:100%;background:var(--gold)}
+.checks{display:flex;flex-direction:column}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px;border-bottom:1px solid var(--line)}
+.check:last-child{border-bottom:none}
+.check input{width:20px;height:20px;accent-color:var(--brass);flex:none}
+.authors{display:flex;flex-direction:column;gap:10px}
+.author{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) 80px 40px;gap:6px;align-items:center}
+@media (max-width:520px){.author{grid-template-columns:minmax(0,1fr) 80px 40px}.author input:nth-child(2){grid-column:1/-1;grid-row:2}}
+.chip.bad{color:var(--bad)}
+.agents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button.agent{display:flex;flex-direction:column;align-items:flex-start;gap:0;border-radius:var(--r);padding:10px 12px;min-height:58px;text-align:left}
+button.agent b{font-family:var(--f-display);font-size:16px}
+button.agent span{font-size:12px;font-weight:500;color:var(--muted)}
+button.agent.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.chat{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow-y:auto;padding:2px}
+.msg{display:flex;flex-direction:column;gap:4px;max-width:92%;align-self:flex-start}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px;border-radius:14px;font-size:14.5px;line-height:1.5}
+.msg.me .bubble{background:var(--plum-deep);color:var(--ink)}
+.msg.ai .bubble{background:var(--soft)}
+.msg .row button{min-height:32px;padding:4px 10px;font-size:12px}
 @media (prefers-reduced-motion:no-preference){.panel,.take{transition:border-color .2s}}
 </style>
 </head>
@@ -409,6 +435,7 @@ const TABS = [
   ["takes","Takes",'<path d="M3 6h18M3 12h18M3 18h12"/>'],
   ["lapidador","Lapidador",'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'],
   ["catalogo","Catálogo",'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'],
+  ["pro","PRO",'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],
 ];
 function renderTabs(){
   const box=$("#tabs"); box.textContent="";
@@ -432,7 +459,7 @@ function render(){
   const room=$("#room"); room.textContent="";
   if(S.cfg) room.append(h("div",{class:"wrap",style:"margin-bottom:16px"},cfgPanel()));
   if(!curDraft()){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
-  ({escritor:roomEscritor,musico:roomMusico,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo})[S.tab](room);
+  ({escritor:roomEscritor,musico:roomMusico,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro})[S.tab](room);
   paintMics();
 }
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
@@ -905,6 +932,287 @@ function roomCatalogo(root){
     h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(false)},"⤓ Backup dos dados"),h("button",{type:"button",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup")),
     h("p",{class:"small muted",text:"Sobre o ISRC: o código BR-AVT é interno, para organizar. Para lançar nas plataformas, use o ISRC que sua distribuidora ou associação (UBC, Abramus etc.) emitir e troque no campo acima."})));
   root.append(wrap);
+}
+
+/* ---------- SALA PRO ---------- */
+const store={ get:(k,d)=>lsGet(k)||d, set:(k,v)=>lsSet(k,v) };
+const PRO_TABS=[["assist","Agentes"],["capa","Capa 3000"],["lanc","Lançamento"],["dir","Direitos"]];
+const STATUS=["Ideia","Em produção","Pronto para enviar","Enviado à distribuidora","Lançado"];
+const ASSOC=["","UBC","Abramus","Amar","Assim","Sbacem","Sicam","Socinpro","Outra"];
+const STEPS=[["audio","Áudio final em WAV (44,1 kHz, 16 bits)"],["capa","Capa 3000×3000 em JPG"],["letra","Letra revisada"],["creditos","Créditos e divisão de direitos fechados"],["registro","Obra registrada na associação (UBC, Abramus…)"],["isrc","ISRC definitivo da distribuidora"],["envio","Enviado à distribuidora (3 a 4 semanas antes)"],["pitch","Pitch para playlists no Spotify for Artists"],["posts","Posts de divulgação agendados"],["site","Link no site e na bio"]];
+function ensurePro(tr){
+  tr.release ||= {date:"",distributor:"",status:"Ideia",upc:"",links:{},checks:{}};
+  tr.release.links ||= {}; tr.release.checks ||= {};
+  tr.rights ||= {authors:[{name:"Alvathom (Carlos Roberto Inacio de Melo)",role:"Letra e música",pct:100}],association:"",workCode:"",publisher:"",registered:false,notes:""};
+  return tr;
+}
+let trT; function saveTrSoon(tr){ tr.updatedAt=now(); clearTimeout(trT); trT=setTimeout(()=>dbPut("catalog",tr),400); }
+function proTrack(){
+  if(!S.catalog.length) return null;
+  const tr=S.catalog.find(c=>c.id===S.proTr)||S.catalog.find(c=>c.projectId===S.cur)||S.catalog.slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))[0];
+  S.proTr=tr.id; return ensurePro(tr);
+}
+function trackPicker(){
+  const tr=proTrack();
+  return h("label",{class:"f",for:"proTr"},"Faixa do catálogo",h("select",{id:"proTr",onchange:e=>{ S.proTr=e.target.value; render(); }},S.catalog.map(c=>h("option",{value:c.id,text:(c.title||"Sem título")+" · "+c.isrc,selected:c.id===tr.id}))));
+}
+function needCatalog(){ return h("div",{class:"empty"},h("p",{text:"Primeiro mande uma faixa para o Catálogo (sala Takes → “→ Catálogo”)."}),h("div",{class:"row",style:"justify-content:center;margin-top:10px"},h("button",{type:"button",onclick:()=>go("catalogo")},"Ir para o Catálogo"))); }
+function roomPro(root){
+  S.proTab ||= store.get("alv.pro","assist");
+  if(!PRO_TABS.some(t=>t[0]===S.proTab)) S.proTab="assist";
+  const seg=h("div",{class:"seg",role:"tablist","aria-label":"Ferramentas PRO"},PRO_TABS.map(([id,l])=>h("button",{type:"button",role:"tab","aria-selected":S.proTab===id?"true":"false",onclick:()=>{ S.proTab=id; store.set("alv.pro",id); render(); }},l)));
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},head("Sala 6 · PRO","Agentes, capa, lançamento e direitos","Tudo o que a faixa precisa depois de pronta, num lugar só."),seg);
+  root.append(wrap);
+  ({assist:proAgents,capa:proCapa,lanc:proLanc,dir:proDir})[S.proTab](wrap);
+}
+
+/* Agentes: Sentinela, Letras e Compositor, Jurídico, Contábil */
+const AI_TASKS=[
+  ["Legenda para Instagram","Escreva 3 opções de legenda curta para Instagram divulgando a música, com poucos emojis, chamada para ouvir pelo link da bio e 8 hashtags em português."],
+  ["Plano de lançamento","Monte um plano de lançamento de 4 semanas (de D-28 até D+7) para esta música nas plataformas digitais, Instagram, Facebook e YouTube. Inclua o envio à distribuidora e o pitch para playlists."],
+  ["Release para imprensa","Escreva um release de até 180 palavras apresentando a música para rádios, blogs e intérpretes."],
+  ["Mensagem para cantores","Escreva uma mensagem curta e respeitosa oferecendo esta música a um cantor ou banda do gênero, pedindo que ouçam a demo."],
+];
+const AGENT_BASE="Você trabalha dentro do Estúdio Alvathom Music, o app pessoal de Carlos, que assina como Alvathom. Ele é compositor, não cantor: as músicas dele são obras e demos que esperam o intérprete certo, divulgadas pelo Studio Alvathom Music (site studioalvathommusic.com.br, Instagram @alvathom.music). Ele se considera leigo em tecnologia: explique em linguagem simples, passo a passo, em português do Brasil, em texto simples sem markdown, com respostas curtas para ler no celular.";
+const AGENTS={
+  sentinela:{name:"Sentinela",tag:"Seu copiloto",hello:"Olá, Carlos. Sou o Sentinela. Diga o que precisa hoje ou toque num atalho abaixo.",
+    sys:"Você é o Sentinela, copiloto pessoal do Carlos, no estilo de um assistente como o Jarvis: calmo, direto, organizado e proativo. Ajuda a decidir o próximo passo, organizar tarefas e a semana, divulgar as músicas e revisar ideias, e lembra o que ele disse nesta conversa. Em assuntos de direito, dinheiro ou composição, responda o básico e sugira abrir o agente certo (Jurídico, Contábil ou Letras e Compositor). Termine com o próximo passo recomendado.",
+    quick:[["Próximo passo","Olhe o projeto aberto e me diga, em poucas linhas, qual é o próximo passo mais importante e por quê."],["Organizar minha semana","Monte comigo um plano simples para esta semana com o estúdio, a divulgação e o lançamento. Pergunte o que faltar."],...AI_TASKS]},
+  letras:{name:"Letras e Compositor",tag:"Parceiro de composição",hello:"Vamos trabalhar a letra do projeto aberto. Peça uma avaliação, novas versões do refrão ou cole um verso para lapidar.",
+    sys:"Você é o agente Letras e Compositor, parceiro de composição experiente em samba rock, pagode, MPB, sertanejo, samba, forró, gospel, rock e ritmos latinos. Cuida de métrica, prosódia (a sílaba forte da palavra caindo no tempo forte), rima, imagens, gancho do refrão e estrutura com as tags [Verse], [Chorus] e [Bridge]. Respeita a voz do autor: sugere, explica o porquê e oferece opções, sem reescrever tudo sem ele pedir. Nunca copia trechos de letras de outros artistas.",
+    quick:[["Avaliar a letra","Avalie a letra do projeto aberto: pontos fortes, versos fracos, métrica e prosódia. Dê nota de 0 a 10 para refrão, versos e tema."],["Refrão: 3 versões","Escreva 3 versões alternativas do refrão, mantendo o tema e a métrica."],["Rimas e palavras","Sugira rimas e palavras que combinem com o tema e o gênero desta música, agrupadas pelo som final."],["Ajustar ao gênero","Mostre o que mudar na letra para ela soar mais autêntica no gênero escolhido."],["Títulos","Sugira 5 títulos fortes para esta música."]]},
+  juridico:{name:"Jurídico",tag:"Direito autoral",hello:"Posso explicar registro de obra, divisão com parceiros, contratos e autorizações. Informação geral: para assinar contrato, procure um advogado.",
+    sys:"Você é o agente Jurídico do estúdio, focado em direito autoral e negócios da música no Brasil: Lei 9.610/98, ECAD e associações (UBC, Abramus, Amar e outras), cadastro e registro de obra, ISRC e ISWC, divisão entre parceiros, contratos de edição, cessão e licença, gravação por outros intérpretes, distribuição digital e uso de IA e de samples. Explique de forma prática, aponte riscos e diga o que pedir por escrito. Você dá informação geral e não substitui advogado: quando houver contrato para assinar, dinheiro relevante ou conflito, recomende um advogado de direito autoral. Se não tiver certeza de uma regra atual, diga isso claramente.",
+    quick:[["Registrar a obra","Explique, passo a passo, como proteger e registrar esta música (associação, cadastro da obra, provas de autoria)."],["Divisão com parceiros","O que devo combinar por escrito com parceiros de composição? Use a divisão atual do catálogo como exemplo."],["Cantor quer gravar","Um cantor quer gravar esta música. Explique a diferença entre autorização, licença e cessão, e o que pedir por escrito."],["Contrato de edição","Quais pontos de atenção num contrato de edição musical antes de assinar?"],["Música feita com IA","Quais cuidados de direito autoral com músicas feitas com ajuda de IA (letra, voz, instrumental)?"]]},
+  contabil:{name:"Contábil",tag:"Dinheiro e impostos",hello:"Posso explicar royalties, MEI, nota fiscal, imposto e orçamento de lançamento. Informação geral: para declarar ou abrir empresa, fale com um contador.",
+    sys:"Você é o agente Contábil do estúdio, focado nas finanças de um compositor no Brasil: royalties de execução (ECAD), direitos de edição, repasses de distribuidoras digitais, MEI e outras formas de formalização, nota fiscal, Imposto de Renda e carnê-leão, controle de receitas e despesas, orçamento de lançamento e preço de composições e serviços. Quando houver números, faça as contas passo a passo. Você dá informação geral e não substitui contador: para declarar imposto, abrir empresa ou decisões grandes, recomende um contador. Avise que valores e regras de impostos mudam e devem ser conferidos.",
+    quick:[["Como recebo","De onde pode vir dinheiro com esta música e como cada fonte paga (ECAD, distribuidora, edição, encomenda)?"],["Vale abrir MEI?","Para um compositor como eu, vale abrir MEI? Explique prós, contras e alternativas."],["Orçamento do lançamento","Monte um orçamento simples do lançamento desta música, com os itens e espaço para os valores."],["Imposto sobre royalties","Como funciona o imposto sobre direitos autorais e repasses de plataformas para pessoa física?"],["Preço de composição","Como calcular quanto cobrar por uma composição sob encomenda?"]]},
+};
+function loadChat(id){ try{ const a=JSON.parse(store.get("alv.chat."+id,"[]")); return Array.isArray(a)?a:[]; }catch{ return []; } }
+function saveChat(id,a){ store.set("alv.chat."+id,a.length?JSON.stringify(a.slice(-30)):""); }
+function agentContext(){
+  const d=curDraft(), tr=S.catalog.find(c=>c.projectId===d.id);
+  let t=`Dados do projeto aberto no estúdio:\nMúsica: "${d.title||"Sem título"}" | Gênero: ${d.genreSpace} | ${d.bpm} BPM | Tom: ${d.musicalKey}\nIdeia: ${d.idea||"-"}\nArranjo: ${d.arrangementNotes||"-"}\nLetra:\n${(d.lyrics||"(sem letra)").slice(0,2500)}`;
+  if(tr){ ensurePro(tr); const R=tr.release, D=tr.rights;
+    t+=`\nNo catálogo: código ${tr.isrc}; lançamento: ${R.status}${R.date?", data "+R.date:""}${R.distributor?", distribuidora "+R.distributor:""}; autores: ${D.authors.map(a=>`${a.name||"?"} (${a.role||"autor"}, ${Number(a.pct)||0}%)`).join("; ")}${D.association?"; associação "+D.association:""}${D.registered?"; obra já registrada":""}.`; }
+  return t;
+}
+async function askChat(sys,msgs){
+  const eng=store.get("alv.eng","auto"), gk=store.get("alv.gemKey",""), model=store.get("alv.gemModel","gemini-2.5-flash"), qk=groqKey();
+  const useGem = eng==="gemini" || (eng==="auto" && !qk && !!gk);
+  if(useGem){
+    if(!gk) throw {message:"Cole sua chave do Gemini em “Motor de IA” abaixo."};
+    let r;
+    try{ r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":gk},
+      body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))})}); }
+    catch{ throw {message:"Não conectou ao Gemini. Verifique a internet."}; }
+    const j=await r.json().catch(()=>({}));
+    if(r.status===429) throw {code:"rate_limited"};
+    if(!r.ok) throw {message:"O Gemini recusou: "+(j.error?.message||("erro "+r.status))};
+    const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("").trim();
+    if(!t) throw {message:"O Gemini não devolveu texto. Tente de novo."};
+    return t;
+  }
+  if(!qk) throw {message:"Ligue a IA: cole a chave da Groq em ⚙ Configurações, ou a do Gemini em “Motor de IA” abaixo."};
+  let r;
+  try{ r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+qk},
+    body:JSON.stringify({model:MODEL,temperature:0.7,messages:[{role:"system",content:sys},...msgs.map(m=>({role:m.role,content:m.content}))]})}); }
+  catch{ throw {message:"Sem conexão com a IA. Verifique a internet."}; }
+  if(r.status===401||r.status===403) throw {message:"A chave da Groq foi recusada. Confira em ⚙ Configurações."};
+  if(r.status===429) throw {code:"rate_limited"};
+  if(!r.ok) throw {message:"A IA respondeu com erro "+r.status+". Tente de novo."};
+  const j=await r.json().catch(()=>({}));
+  const t=(j?.choices?.[0]?.message?.content||"").trim();
+  if(!t) throw {message:"A IA não devolveu texto. Tente de novo."};
+  return t;
+}
+function proAgents(wrap){
+  if(!AGENTS[S.agent]) S.agent=store.get("alv.agent","sentinela");
+  if(!AGENTS[S.agent]) S.agent="sentinela";
+  const id=S.agent, A=AGENTS[id], msgs=loadChat(id);
+  const pick=h("div",{class:"agents",role:"group","aria-label":"Escolha o agente"},Object.entries(AGENTS).map(([k,a])=>h("button",{type:"button",class:"agent"+(k===id?" on":""),"aria-pressed":k===id?"true":"false",onclick:()=>{ S.agent=k; store.set("alv.agent",k); render(); }},h("b",{text:a.name}),h("span",{text:a.tag}))));
+  const log=h("div",{class:"chat","aria-live":"polite"});
+  const toNotes=t=>{ const d=curDraft(); d.notes=(d.notes?d.notes+"\n\n":"")+t; saveDraftSoon(); toast("Guardado nas notas do projeto"); };
+  const paintLog=()=>{ log.textContent="";
+    if(!msgs.length) log.append(h("div",{class:"msg ai"},h("div",{class:"bubble",text:A.hello})));
+    for(const m of msgs) log.append(h("div",{class:"msg "+(m.role==="user"?"me":"ai")},h("div",{class:"bubble",text:m.content}),
+      m.role==="assistant"?h("div",{class:"row"},h("button",{type:"button",class:"icon ghost",onclick:()=>copy(m.content)},"Copiar"),h("button",{type:"button",class:"icon ghost",onclick:()=>toNotes(m.content)},"Guardar nas notas")):null));
+    log.scrollTop=log.scrollHeight; };
+  const st=h("div",{class:"status"});
+  const q=h("textarea",{rows:3,id:"aiQ",placeholder:"Escreva para o "+A.name+"…"}); q.value=S.aiQ||""; q.oninput=e=>{ S.aiQ=e.target.value; };
+  const btns=[];
+  const send=async text=>{
+    msgs.push({role:"user",content:text}); saveChat(id,msgs); paintLog(); q.value=""; S.aiQ="";
+    btns.forEach(b=>b.disabled=true); st.className="status"; st.textContent=A.name+" está pensando…";
+    try{ const t=await askChat(AGENT_BASE+"\n\n"+A.sys+"\n\n"+agentContext(),msgs.slice(-12)); msgs.push({role:"assistant",content:t}); saveChat(id,msgs); st.textContent=""; }
+    catch(e){ msgs.pop(); saveChat(id,msgs); q.value=text; S.aiQ=text; st.className="status err";
+      st.textContent= e?.code==="rate_limited"?"Muitos pedidos seguidos. Espere um minuto e tente de novo.": (e?.message||"A IA não respondeu. Tente de novo."); }
+    paintLog(); btns.forEach(b=>b.disabled=false); };
+  const quick=A.quick.map(([l,instr])=>{ const b=h("button",{type:"button",class:"icon",onclick:()=>send(instr)},l); btns.push(b); return b; });
+  const go1=h("button",{class:"primary",type:"button",onclick:()=>{ const t=q.value.trim(); if(!t){ q.focus(); return; } send(t); }},"Enviar"); btns.push(go1);
+  const clr=h("div",{class:"row"});
+  if(msgs.length) clr.append(h("button",{type:"button",class:"icon ghost",onclick:()=>{ clr.textContent=""; clr.append(h("span",{class:"confirm"},"Apagar esta conversa?",h("button",{type:"button",class:"danger",onclick:()=>{ saveChat(id,[]); render(); }},"Apagar"),h("button",{type:"button",onclick:()=>render()},"Cancelar"))); }},"Limpar conversa"));
+  const eng=store.get("alv.eng","auto");
+  const engSel=h("select",{id:"aiEng",onchange:e=>{ store.set("alv.eng",e.target.value==="auto"?"":e.target.value); toast("Motor de IA trocado"); }},[["auto","Automático"],["groq","Groq (chave nas Configurações)"],["gemini","Gemini (chave própria)"]].map(([v,t])=>h("option",{value:v,text:t,selected:eng===v})));
+  const keyIn=h("input",{type:"password",id:"gemKey",autocomplete:"off",placeholder:store.get("alv.gemKey","")?"Chave salva neste aparelho":"AIza…",onchange:e=>{ store.set("alv.gemKey",e.target.value.trim()); e.target.value=""; toast("Chave do Gemini guardada neste aparelho"); render(); }});
+  const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel","gemini-2.5-flash"),onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
+  wrap.append(
+    h("section",{class:"panel"},pick),
+    h("section",{class:"panel"},
+      h("div",{class:"labelbar"},h("h3",{text:A.name}),h("span",{class:"chip",text:"Projeto: "+(curDraft().title||"Sem título")})),
+      log,
+      h("div",{class:"row"},quick),
+      h("label",{class:"f",for:"aiQ"},"Sua mensagem",q),
+      h("div",{class:"row between"},go1,clr),st),
+    h("section",{class:"panel"},h("details",null,h("summary",{text:"Motor de IA dos agentes"}),
+      h("div",{style:"display:flex;flex-direction:column;gap:12px"},
+        h("p",{class:"small muted",text:"Os agentes usam a mesma chave da Groq do Escritor (⚙ Configurações). Se preferir o Gemini, cole a chave dele aqui e escolha Gemini no motor."}),
+        h("div",{class:"grid"},h("label",{class:"f",for:"aiEng"},"Motor",engSel),h("label",{class:"f",for:"gemModel"},"Modelo do Gemini",modIn)),
+        h("label",{class:"f",for:"gemKey"},"Chave da API do Gemini",keyIn),
+        store.get("alv.gemKey","")?h("div",{class:"row"},h("button",{type:"button",class:"ghost danger",onclick:()=>{ store.set("alv.gemKey",""); toast("Chave do Gemini apagada"); render(); }},"Apagar chave do Gemini")):null,
+        h("p",{class:"small muted",text:"Crie a chave grátis no Google AI Studio (aistudio.google.com). As chaves e as conversas ficam só neste aparelho."})))));
+  paintLog();
+}
+
+/* Capa 3000×3000 */
+const THEMES={baile:"Noite de baile",sol:"Pôr do sol",vinil:"Vinil clássico",tropical:"Tropical"};
+const CV={theme:"baile",title:"",artist:"ALVATHOM",sub:"",photo:null,forId:null};
+function wrapText(c,text,maxW){ const words=text.split(/\s+/); const lines=[]; let line=""; for(const w of words){ const t=line?line+" "+w:w; if(c.measureText(t).width>maxW && line){ lines.push(line); line=w; } else line=t; } if(line) lines.push(line); return lines; }
+function spacing(c,v){ try{ c.letterSpacing=v; }catch{} }
+function drawCover(cv,N){
+  const c=cv.getContext("2d"); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cv.width,cv.height); c.scale(N/1000,N/1000);
+  let ink="#ffffff", acc="#e7a23f", maxSize=140;
+  if(CV.photo){
+    const im=CV.photo, m=Math.min(im.width,im.height); c.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,1000,1000);
+    let g=c.createLinearGradient(0,380,0,1000); g.addColorStop(0,"rgba(0,0,0,0)"); g.addColorStop(1,"rgba(0,0,0,.82)"); c.fillStyle=g; c.fillRect(0,0,1000,1000);
+    g=c.createLinearGradient(0,0,0,220); g.addColorStop(0,"rgba(0,0,0,.45)"); g.addColorStop(1,"rgba(0,0,0,0)"); c.fillStyle=g; c.fillRect(0,0,1000,220);
+  } else if(CV.theme==="sol"){
+    const g=c.createLinearGradient(0,0,0,1000); g.addColorStop(0,"#ffb347"); g.addColorStop(.42,"#ff5e3a"); g.addColorStop(.72,"#b3164f"); g.addColorStop(1,"#2a0a3a"); c.fillStyle=g; c.fillRect(0,0,1000,1000);
+    c.save(); c.beginPath(); c.arc(500,420,250,0,Math.PI*2); c.clip();
+    const s=c.createLinearGradient(0,170,0,670); s.addColorStop(0,"#fff1a8"); s.addColorStop(1,"#ff7a3d"); c.fillStyle=s; c.fillRect(250,170,500,500);
+    c.fillStyle="#b3164f"; for(let i=0;i<7;i++){ const y=470+i*30, hh=4+i*3; c.fillRect(250,y,500,hh); }
+    c.restore();
+    c.fillStyle="rgba(42,10,58,.55)"; c.fillRect(0,640,1000,360);
+  } else if(CV.theme==="vinil"){
+    ink="#141014"; acc="#b06a12"; maxSize=112;
+    c.fillStyle="#f1e6db"; c.fillRect(0,0,1000,1000);
+    c.fillStyle="#e3d2c2"; c.beginPath(); c.arc(668,338,250,0,Math.PI*2); c.fill();
+    c.fillStyle="#141014"; c.beginPath(); c.arc(650,320,250,0,Math.PI*2); c.fill();
+    c.strokeStyle="rgba(255,255,255,.07)"; c.lineWidth=2; for(let r=100;r<245;r+=9){ c.beginPath(); c.arc(650,320,r,0,Math.PI*2); c.stroke(); }
+    c.fillStyle="#b06a12"; c.beginPath(); c.arc(650,320,85,0,Math.PI*2); c.fill();
+    c.fillStyle="#f1e6db"; c.beginPath(); c.arc(650,320,9,0,Math.PI*2); c.fill();
+  } else if(CV.theme==="tropical"){
+    acc="#ffd23f";
+    c.fillStyle="#0d4a3a"; c.fillRect(0,0,1000,1000);
+    c.fillStyle="#ffd23f"; c.beginPath(); c.arc(760,250,150,0,Math.PI*2); c.fill();
+    const leaf=(x,y,rx,ry,rot,col)=>{ c.save(); c.translate(x,y); c.rotate(rot); c.fillStyle=col; c.beginPath(); c.ellipse(0,0,rx,ry,0,0,Math.PI*2); c.fill(); c.strokeStyle="rgba(0,0,0,.18)"; c.lineWidth=4; c.beginPath(); c.moveTo(-rx,0); c.lineTo(rx,0); c.stroke(); c.restore(); };
+    leaf(120,180,300,90,.6,"#17795c"); leaf(320,60,260,70,-.3,"#2a9d6f"); leaf(980,520,280,80,-1.1,"#17795c"); leaf(60,560,240,70,-.5,"#1f8a63"); leaf(560,140,200,55,.9,"#3fb37f");
+    const g=c.createLinearGradient(0,560,0,1000); g.addColorStop(0,"rgba(8,40,31,0)"); g.addColorStop(1,"rgba(8,40,31,.9)"); c.fillStyle=g; c.fillRect(0,0,1000,1000);
+  } else {
+    const g=c.createRadialGradient(500,380,40,500,500,760); g.addColorStop(0,"#7a3a7e"); g.addColorStop(.45,"#3a1640"); g.addColorStop(1,"#0f0614"); c.fillStyle=g; c.fillRect(0,0,1000,1000);
+    c.fillStyle="rgba(231,162,63,.12)"; c.beginPath(); c.moveTo(500,0); c.lineTo(150,1000); c.lineTo(850,1000); c.closePath(); c.fill();
+    c.strokeStyle="rgba(231,162,63,.55)"; for(let i=1;i<=7;i++){ c.lineWidth=i%2?3:1.5; c.beginPath(); c.arc(500,370,i*58,0,Math.PI*2); c.stroke(); }
+    c.strokeStyle="rgba(255,255,255,.08)"; c.lineWidth=2; for(let i=0;i<9;i++){ const y=700+i*i*3.6; c.beginPath(); c.moveTo(0,y); c.lineTo(1000,y); c.stroke(); }
+    const g2=c.createLinearGradient(0,600,0,1000); g2.addColorStop(0,"rgba(15,6,20,0)"); g2.addColorStop(1,"rgba(15,6,20,.8)"); c.fillStyle=g2; c.fillRect(0,0,1000,1000);
+  }
+  c.textBaseline="alphabetic"; c.textAlign="left"; c.fillStyle=ink;
+  c.globalAlpha=.92; c.font='700 34px Inter, sans-serif'; spacing(c,"10px"); c.fillText((CV.artist||"").toUpperCase(),60,100); spacing(c,"0px"); c.globalAlpha=1;
+  const title=(CV.title||"").trim()||"Sem título"; let size=maxSize, lines;
+  for(;;){ c.font=`800 ${size}px "Bricolage Grotesque", sans-serif`; lines=wrapText(c,title,880); if((lines.length<=3 && lines.every(l=>c.measureText(l).width<=880)) || size<=44) break; size-=6; }
+  let y=880-(lines.length-1)*size; for(const l of lines){ c.fillText(l,60,y); y+=size; }
+  c.font='600 28px Inter, sans-serif'; c.fillStyle=acc; c.fillText(CV.sub||"",60,945);
+  c.textAlign="right"; c.fillStyle=ink; c.globalAlpha=.7; c.font='600 19px Inter, sans-serif'; spacing(c,"4px"); c.fillText("STUDIO ALVATHOM MUSIC",940,945); spacing(c,"0px"); c.globalAlpha=1; c.textAlign="left";
+}
+function bigCover(){ const big=document.createElement("canvas"); big.width=big.height=3000; drawCover(big,3000); return new Promise((res,rej)=>big.toBlob(b=>b?res(b):rej(),"image/jpeg",0.95)); }
+function proCapa(wrap){
+  const tr=proTrack(), d=curDraft(), key=tr?tr.id:d.id;
+  if(CV.forId!==key){ CV.forId=key; CV.title=(tr?tr.title:d.title)||"Faixa Alvathom"; CV.sub=(tr?tr.genreSpace:d.genreSpace)||""; }
+  const cv=h("canvas",{class:"coverprev",width:600,height:600,role:"img","aria-label":"Prévia da capa"});
+  const redraw=()=>drawCover(cv,600);
+  const inp=(label,k,id)=>h("label",{class:"f",for:id},label,h("input",{type:"text",id,value:CV[k],oninput:e=>{ CV[k]=e.target.value; redraw(); }}));
+  const themeSel=h("select",{id:"cvTheme",onchange:e=>{ CV.theme=e.target.value; redraw(); }},Object.entries(THEMES).map(([k,v])=>h("option",{value:k,text:v,selected:CV.theme===k})));
+  const ph=h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; const img=new Image(); img.onload=()=>{ CV.photo=img; render(); }; img.onerror=()=>toast("Imagem não pôde ser lida."); img.src=URL.createObjectURL(f); }});
+  const st=h("div",{class:"status"});
+  const btns=[];
+  const busy=on=>btns.forEach(b=>b.disabled=on);
+  const exp=h("button",{class:"primary",type:"button",onclick:async()=>{
+    busy(true); st.className="status"; st.textContent="Gerando capa 3000×3000…";
+    try{ const blob=await bigCover(); st.textContent="";
+      await saveFile(((CV.title||"capa").replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"capa")+" capa 3000.jpg",blob); }
+    catch{ st.className="status err"; st.textContent="Não deu para gerar a capa."; }
+    busy(false); }},"⤓ Baixar capa 3000×3000"); btns.push(exp);
+  const use=tr?h("button",{type:"button",onclick:async()=>{
+    busy(true); st.className="status"; st.textContent="Aplicando na faixa…";
+    try{ tr.coverBlob=await bigCover(); tr.coverW=3000; tr.coverH=3000; tr.coverDataUrl=cv.toDataURL("image/jpeg",0.85); tr.updatedAt=now(); await dbPut("catalog",tr); st.textContent=""; toast("Capa aplicada na faixa do catálogo"); }
+    catch{ st.className="status err"; st.textContent="Não deu para aplicar a capa."; }
+    busy(false); }},"Usar no catálogo"):null; if(use) btns.push(use);
+  wrap.append(h("section",{class:"panel"},
+    tr?trackPicker():h("p",{class:"small muted",text:"Usando o projeto aberto. Mande a faixa ao Catálogo para guardar a capa nela."}),
+    h("div",{class:"coverwrap"},cv),
+    h("div",{class:"grid"},inp("Título","title","cvTitle"),inp("Artista","artist","cvArtist"),inp("Linha de baixo","sub","cvSub"),h("label",{class:"f",for:"cvTheme"},"Visual",themeSel)),
+    h("div",{class:"row"},ph,h("button",{type:"button",onclick:()=>ph.click()},CV.photo?"Trocar foto de fundo":"Usar foto de fundo"),CV.photo?h("button",{type:"button",class:"ghost",onclick:()=>{ CV.photo=null; render(); }},"Tirar foto"):null),
+    h("div",{class:"row"},exp,use),st,
+    h("p",{class:"small muted",text:"Sai em JPG de 3000×3000 px, o tamanho que as distribuidoras pedem. Use só fotos suas ou com autorização, sem logos de outras marcas."})));
+  redraw();
+  Promise.all([document.fonts.load('800 100px "Bricolage Grotesque"'),document.fonts.load('700 30px "Inter"')]).then(redraw,()=>{});
+}
+
+/* Lançamento */
+function daysTo(s){ const [y,m,d]=String(s||"").split("-").map(Number); if(!y||!m||!d) return null; const n=new Date(); return Math.round((new Date(y,m-1,d)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/86400000); }
+function linksText(tr){ const L=tr.release.links, names={spotify:"Spotify",youtube:"YouTube",deezer:"Deezer",apple:"Apple Music"}; const lines=Object.keys(names).filter(k=>L[k]).map(k=>names[k]+": "+L[k]); return (tr.title||"Sem título")+" · "+tr.artist+"\n"+(lines.join("\n")||"(sem links ainda)"); }
+function proLanc(wrap){
+  if(!S.catalog.length){ wrap.append(needCatalog()); return; }
+  const tr=proTrack(), R=tr.release;
+  const done=STEPS.filter(([k])=>R.checks[k]).length;
+  const countTxt=()=>{ const n=daysTo(R.date); return n==null?"Sem data definida":n>0?"Faltam "+n+(n===1?" dia":" dias"):n===0?"Lança hoje!":"Lançada há "+(-n)+(n===-1?" dia":" dias"); };
+  const cnt=h("span",{class:"chip brass",text:countTxt()});
+  const f=(label,obj,k,type,id,ph)=>h("label",{class:"f",for:id},label,h("input",{type,id,placeholder:ph||"",value:obj[k]||"",oninput:e=>{ obj[k]=e.target.value.trim(); saveTrSoon(tr); if(k==="date") cnt.textContent=countTxt(); }}));
+  const stSel=h("select",{id:"rlStatus",onchange:e=>{ R.status=e.target.value; saveTrSoon(tr); }},STATUS.map(s=>h("option",{value:s,text:s,selected:R.status===s})));
+  const checks=h("div",{class:"checks"},STEPS.map(([k,l])=>h("label",{class:"check"},h("input",{type:"checkbox",checked:!!R.checks[k],onchange:e=>{ R.checks[k]=e.target.checked; saveTrSoon(tr); render(); }}),h("span",{text:l}))));
+  wrap.append(
+    h("section",{class:"panel"},trackPicker(),
+      h("div",{class:"labelbar"},h("h3",{text:tr.title||"Sem título"}),cnt),
+      h("div",{class:"grid"},f("Data de lançamento",R,"date","date","rlDate"),h("label",{class:"f",for:"rlStatus"},"Situação",stSel),f("Distribuidora",R,"distributor","text","rlDist","Nome da distribuidora"),f("UPC / EAN",R,"upc","text","rlUpc","Código do lançamento"))),
+    h("section",{class:"panel"},
+      h("div",{class:"labelbar"},h("h3",{text:"Checklist do lançamento"}),h("span",{class:"chip mono"+(done===STEPS.length?" ok":""),text:done+"/"+STEPS.length})),
+      h("div",{class:"meter",role:"progressbar","aria-valuemin":"0","aria-valuemax":String(STEPS.length),"aria-valuenow":String(done)},h("i",{style:"width:"+Math.round(done/STEPS.length*100)+"%"})),
+      checks),
+    h("section",{class:"panel"},h("h3",{text:"Links nas plataformas"}),
+      h("div",{class:"grid"},f("Spotify",R.links,"spotify","url","rl-spotify","https://…"),f("YouTube",R.links,"youtube","url","rl-youtube","https://…"),f("Deezer",R.links,"deezer","url","rl-deezer","https://…"),f("Apple Music",R.links,"apple","url","rl-apple","https://…")),
+      h("div",{class:"row"},h("button",{type:"button",onclick:()=>copy(linksText(tr))},"Copiar links para divulgar"))));
+}
+
+/* Direitos autorais */
+function creditsText(tr){ const R=tr.rights; return [tr.title||"Sem título","Artista: "+tr.artist,...R.authors.map(a=>(a.name||"—")+" · "+(a.role||"autor")+" · "+(Number(a.pct)||0)+"%"),R.association?"Associação: "+R.association:"",R.workCode?"Código da obra: "+R.workCode:"",R.publisher?"Editora: "+R.publisher:"","ISRC: "+tr.isrc].filter(Boolean).join("\n"); }
+function proDir(wrap){
+  if(!S.catalog.length){ wrap.append(needCatalog()); return; }
+  const tr=proTrack(), R=tr.rights;
+  const tot=h("span",{class:"chip mono"}), box=h("div",{class:"copybox"});
+  const paint=()=>{ const t=Math.round(R.authors.reduce((s,a)=>s+(Number(a.pct)||0),0)*100)/100; tot.textContent="Total "+t+"%"+(t===100?"":" (precisa dar 100%)"); tot.className="chip mono "+(t===100?"ok":"bad"); box.textContent=creditsText(tr); };
+  const rows=h("div",{class:"authors"});
+  R.authors.forEach((a,i)=>rows.append(h("div",{class:"author"},
+    h("input",{type:"text","aria-label":"Nome do autor",placeholder:"Nome completo",value:a.name||"",oninput:e=>{ a.name=e.target.value; saveTrSoon(tr); paint(); }}),
+    h("input",{type:"text","aria-label":"Função",placeholder:"Letra, música…",value:a.role||"",oninput:e=>{ a.role=e.target.value; saveTrSoon(tr); paint(); }}),
+    h("input",{type:"number","aria-label":"Porcentagem",inputmode:"decimal",min:"0",max:"100",step:"0.01",value:a.pct??0,oninput:e=>{ a.pct=Number(e.target.value)||0; saveTrSoon(tr); paint(); }}),
+    R.authors.length>1?h("button",{type:"button",class:"icon ghost danger","aria-label":"Remover autor",onclick:()=>{ R.authors.splice(i,1); saveTrSoon(tr); render(); }},"✕"):h("span"))));
+  const asSel=h("select",{id:"rtAssoc",onchange:e=>{ R.association=e.target.value; saveTrSoon(tr); paint(); }},ASSOC.map(v=>h("option",{value:v,text:v||"Escolha…",selected:R.association===v})));
+  const tf=(label,k,id,ph)=>h("label",{class:"f",for:id},label,h("input",{type:"text",id,placeholder:ph||"",value:R[k]||"",oninput:e=>{ R[k]=e.target.value; saveTrSoon(tr); paint(); }}));
+  const notes=h("textarea",{id:"rtNotes",rows:3,placeholder:"Contratos, autorizações, combinados com parceiros…",oninput:e=>{ R.notes=e.target.value; saveTrSoon(tr); }}); notes.value=R.notes||"";
+  const reg=h("input",{type:"checkbox",id:"rtReg",checked:!!R.registered,onchange:e=>{ R.registered=e.target.checked; saveTrSoon(tr); }});
+  wrap.append(
+    h("section",{class:"panel"},trackPicker(),
+      h("div",{class:"labelbar"},h("h3",{text:"Autores e divisão"}),tot),
+      rows,
+      h("div",{class:"row"},h("button",{type:"button",onclick:()=>{ R.authors.push({name:"",role:"",pct:0}); saveTrSoon(tr); render(); }},"＋ Adicionar parceiro"))),
+    h("section",{class:"panel"},
+      h("div",{class:"grid"},h("label",{class:"f",for:"rtAssoc"},"Associação",asSel),tf("Código da obra (ECAD / ISWC)","workCode","rtCode"),tf("Editora","publisher","rtPub","Se tiver")),
+      h("label",{class:"row small",for:"rtReg",style:"font-weight:600"},reg,"Obra já registrada na associação"),
+      h("label",{class:"f",for:"rtNotes"},"Anotações",notes)),
+    h("section",{class:"panel"},
+      h("div",{class:"labelbar"},h("h3",{text:"Ficha de créditos"}),h("button",{type:"button",class:"icon",onclick:()=>copy(creditsText(tr))},"Copiar")),
+      box,
+      h("p",{class:"small muted",text:"Este controle serve para organizar. O registro oficial da obra é feito na sua associação de autores, e isto não é orientação jurídica."})));
+  paint();
 }
 
 /* ---------- take de exemplo sintetizado ---------- */
