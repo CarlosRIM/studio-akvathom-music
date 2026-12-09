@@ -304,18 +304,29 @@ const KEY_LS="alv.groqKey", MODEL="llama-3.3-70b-versatile";
 const groqKey = () => lsGet(KEY_LS).trim();
 const gemKey = () => lsGet("alv.gemKey").trim();
 const hasAI = () => !!(groqKey()||gemKey());
+// Chama o Gemini tentando modelos gratuitos em ordem, se o primeiro não estiver liberado para a chave.
+const GEM_MODELS=["gemini-3.7-flash","gemini-3.5-flash","gemini-2.5-flash","gemini-2.5-flash-lite"];
+async function geminiCall(body){
+  const pref=lsGet("alv.gemModel");
+  const list=[...new Set([pref,lsGet("alv.gemOk"),...GEM_MODELS].filter(Boolean))];
+  let last=null;
+  for(const model of list){
+    let r;
+    try{ r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":gemKey()},body:JSON.stringify(body)}); }
+    catch{ throw err("network"); }
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){ lsSet("alv.gemOk",model); return (j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("").trim(); }
+    last={status:r.status,msg:j?.error?.message||""};
+    if(r.status===401) break;
+    if(r.status===403 && !/model|permission/i.test(last.msg)) break;
+    if(r.status===400 && !/model/i.test(last.msg)) break;
+  }
+  if(last?.status===429) throw err("rate_limited");
+  if(last && [400,401,403].includes(last.status)) throw err("bad_key","O Gemini recusou: "+last.msg);
+  throw err("http","O Gemini recusou: "+(last?.msg||"erro "+(last?.status||"")));
+}
 async function geminiJson(prompt){
-  const model=lsGet("alv.gemModel")||"gemini-3.8-flash"; let r;
-  try{
-    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",
-      headers:{"Content-Type":"application/json","x-goog-api-key":gemKey()},
-      body:JSON.stringify({systemInstruction:{parts:[{text:"Responda sempre com um único objeto JSON válido, sem markdown."}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.8}})});
-  }catch{ throw err("network"); }
-  if(r.status===400||r.status===401||r.status===403) throw err("bad_key");
-  if(r.status===429) throw err("rate_limited");
-  if(!r.ok) throw err("http","HTTP "+r.status);
-  const j=await r.json();
-  let txt=(j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+  let txt=await geminiCall({systemInstruction:{parts:[{text:"Responda sempre com um único objeto JSON válido, sem markdown."}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.8}});
   txt=txt.replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");
   try{ return JSON.parse(txt); }catch{ throw err("format"); }
 }
@@ -548,7 +559,7 @@ ${d.lyrics}`);
     btns.forEach(b=>b.disabled=false);
     statusEl.className="status err";
     statusEl.textContent =
-      e?.code==="bad_key" ? "A IA recusou a chave. Confira em ⚙ se ela está certa e completa." :
+      e?.code==="bad_key" ? (String(e.message).startsWith("O Gemini")?e.message:"A IA recusou a chave. Confira em ⚙ se ela está certa e completa.") :
       e?.code==="rate_limited" ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." :
       e?.code==="network" ? "Sem conexão com a IA. Confira a internet e tente de novo." :
       "A IA não respondeu no formato esperado. Tente de novo.";
@@ -1020,18 +1031,13 @@ function agentContext(){
   return t;
 }
 async function askChat(sys,msgs){
-  const eng=store.get("alv.eng","auto"), gk=store.get("alv.gemKey",""), model=store.get("alv.gemModel","gemini-3.8-flash"), qk=groqKey();
+  const eng=store.get("alv.eng","auto"), gk=store.get("alv.gemKey",""), qk=groqKey();
   const useGem = eng==="gemini" || (eng==="auto" && !qk && !!gk);
   if(useGem){
     if(!gk) throw {message:"Cole sua chave do Gemini em “Motor de IA” abaixo."};
-    let r;
-    try{ r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":gk},
-      body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))})}); }
-    catch{ throw {message:"Não conectou ao Gemini. Verifique a internet."}; }
-    const j=await r.json().catch(()=>({}));
-    if(r.status===429) throw {code:"rate_limited"};
-    if(!r.ok) throw {message:"O Gemini recusou: "+(j.error?.message||("erro "+r.status))};
-    const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("").trim();
+    let t;
+    try{ t=await geminiCall({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))}); }
+    catch(e){ if(e.code==="rate_limited") throw {code:"rate_limited"}; if(e.code==="network") throw {message:"Não conectou ao Gemini. Verifique a internet."}; throw {message:e.message}; }
     if(!t) throw {message:"O Gemini não devolveu texto. Tente de novo."};
     return t;
   }
@@ -1077,7 +1083,7 @@ function proAgents(wrap){
   const eng=store.get("alv.eng","auto");
   const engSel=h("select",{id:"aiEng",onchange:e=>{ store.set("alv.eng",e.target.value==="auto"?"":e.target.value); toast("Motor de IA trocado"); }},[["auto","Automático"],["groq","Groq (chave nas Configurações)"],["gemini","Gemini (chave própria)"]].map(([v,t])=>h("option",{value:v,text:t,selected:eng===v})));
   const keyIn=h("input",{type:"password",id:"gemKey",autocomplete:"off",placeholder:store.get("alv.gemKey","")?"Chave salva neste aparelho":"AQ.… ou AIza…",onchange:e=>{ store.set("alv.gemKey",e.target.value.trim()); e.target.value=""; toast("Chave do Gemini guardada neste aparelho"); render(); }});
-  const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel","gemini-3.8-flash"),onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
+  const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel",""),placeholder:"Automático (o primeiro grátis que funcionar)",onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
   wrap.append(
     h("section",{class:"panel"},pick),
     h("section",{class:"panel"},
