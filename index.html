@@ -303,7 +303,7 @@ let saveT; function saveDraftSoon(){ const d=curDraft(); if(!d) return; d.update
 const KEY_LS="alv.groqKey", MODEL="llama-3.3-70b-versatile";
 const groqKey = () => lsGet(KEY_LS).trim();
 const gemKey = () => lsGet("alv.gemKey").trim();
-const hasAI = () => !!(groqKey()||gemKey());
+const hasAI = () => PROVIDERS.some(p=>lsGet(p.ls).trim());
 // Chama o Gemini tentando modelos gratuitos em ordem, se o primeiro não estiver liberado para a chave.
 const GEM_MODELS=["gemini-3.7-flash","gemini-3.5-flash","gemini-2.5-flash","gemini-2.5-flash-lite"];
 async function geminiCall(body){
@@ -325,33 +325,58 @@ async function geminiCall(body){
   if(last && [400,401,403].includes(last.status)) throw err("bad_key","O Gemini recusou: "+last.msg);
   throw err("http","O Gemini recusou: "+(last?.msg||"erro "+(last?.status||"")));
 }
-async function geminiJson(prompt){
-  let txt=await geminiCall({systemInstruction:{parts:[{text:"Responda sempre com um único objeto JSON válido, sem markdown."}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.8}});
-  txt=txt.replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");
-  try{ return JSON.parse(txt); }catch{ throw err("format"); }
-}
 function err(code,msg){ const e=new Error(msg||code); e.code=code; return e; }
+// Provedores de IA gratuitos, usados em ordem: se um falhar ou chegar no limite, o próximo assume.
+const PROVIDERS=[
+  {id:"groq",name:"Groq",ls:KEY_LS,re:/^gsk_[A-Za-z0-9]{20,}$/,url:"https://api.groq.com/openai/v1/chat/completions",model:MODEL,json:true,site:"console.groq.com/keys"},
+  {id:"gemini",name:"Gemini",ls:"alv.gemKey",re:null,site:"aistudio.google.com/app/apikey"},
+  {id:"cerebras",name:"Cerebras",ls:"alv.cbKey",re:/^csk-[A-Za-z0-9]{20,}$/,url:"https://api.cerebras.ai/v1/chat/completions",model:"gpt-oss-120b",json:true,site:"cloud.cerebras.ai"},
+  {id:"openrouter",name:"OpenRouter",ls:"alv.orKey",re:/^sk-or-[A-Za-z0-9_-]{20,}$/,url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free",json:false,site:"openrouter.ai/settings/keys"},
+];
+const provKey = p => lsGet(p.ls).trim();
+const activeProviders = () => PROVIDERS.filter(p=>provKey(p));
+function detectProvider(v){
+  for(const p of PROVIDERS) if(p.re && p.re.test(v)) return p;
+  return /^[A-Za-z0-9_.\-]{20,}$/.test(v) ? PROVIDERS.find(p=>p.id==="gemini") : null;
+}
+async function oaiCall(p,sys,msgs,json){
+  let r;
+  try{ r=await fetch(p.url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+provKey(p)},
+    body:JSON.stringify(Object.assign({model:p.model,temperature:0.7,messages:[{role:"system",content:sys},...msgs.map(m=>({role:m.role,content:m.content}))]},json&&p.json?{response_format:{type:"json_object"}}:{}))}); }
+  catch{ throw err("network"); }
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401||r.status===403) throw err("bad_key",p.name+" recusou a chave.");
+  if(r.status===429) throw err("rate_limited");
+  if(!r.ok) throw err("http",p.name+": "+(j?.error?.message||("erro "+r.status)));
+  return (j?.choices?.[0]?.message?.content||"").trim();
+}
+async function chatAny(sys,msgs,json){
+  const pref=lsGet("alv.eng");
+  let list=activeProviders();
+  if(pref){ list=[...list.filter(p=>p.id===pref),...list.filter(p=>p.id!==pref)]; }
+  if(!list.length) throw err("no_key");
+  let last=null;
+  for(const p of list){
+    try{
+      let t;
+      if(p.id==="gemini") t=await geminiCall(Object.assign({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))},json?{generationConfig:{responseMimeType:"application/json",temperature:0.8}}:{}));
+      else t=await oaiCall(p,sys,msgs,json);
+      if(t){ S.aiUsed=p.name; return t; }
+      last=err("empty",p.name+" não devolveu texto.");
+    }catch(e){ last=e; }
+  }
+  throw last;
+}
+function parseJsonText(txt){
+  txt=String(txt||"").replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"").trim();
+  try{ return JSON.parse(txt); }catch{}
+  const a=txt.indexOf("{"), b=txt.lastIndexOf("}");
+  if(a>=0&&b>a){ try{ return JSON.parse(txt.slice(a,b+1)); }catch{} }
+  throw err("format");
+}
 const ai = {
   async json(prompt){
-    const k=groqKey();
-    if(!k && gemKey()) return geminiJson(prompt);
-    if(!k) throw err("no_key");
-    let r;
-    try{
-      r = await fetch("https://api.groq.com/openai/v1/chat/completions",{
-        method:"POST",
-        headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},
-        body:JSON.stringify({ model:MODEL, temperature:0.8, response_format:{type:"json_object"},
-          messages:[{role:"system",content:"Responda sempre com um único objeto JSON válido, sem markdown."},{role:"user",content:prompt}] })
-      });
-    }catch{ throw err("network"); }
-    if(r.status===401||r.status===403) throw err("bad_key");
-    if(r.status===429) throw err("rate_limited");
-    if(!r.ok) throw err("http","HTTP "+r.status);
-    const j=await r.json();
-    let txt=j?.choices?.[0]?.message?.content||"";
-    txt=txt.replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");
-    try{ return JSON.parse(txt); }catch{ throw err("format"); }
+    return parseJsonText(await chatAny("Responda sempre com um único objeto JSON válido, sem markdown.",[{role:"user",content:prompt}],true));
   }
 };
 function makeDictation(){
@@ -435,26 +460,26 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 
 /* ---------- configurações ---------- */
 function cfgPanel(){
-  const hasG=!!groqKey(), hasM=!!gemKey();
-  const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:"Cole aqui a chave (Groq ou Gemini)"});
+  const on=activeProviders();
+  const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:"Cole aqui uma chave (Groq, Gemini, Cerebras ou OpenRouter)"});
   const st=h("div",{class:"status"});
   const save=h("button",{class:"primary",type:"button",onclick:()=>{
-    const v=inp.value.trim();
-    let key=null, name="";
-    if(/^gsk_[A-Za-z0-9]{20,}$/.test(v)){ key=KEY_LS; name="da Groq"; }
-    else if(/^[A-Za-z0-9_.\-]{20,}$/.test(v)){ key="alv.gemKey"; name="do Gemini"; }
-    if(!key){ st.className="status err"; st.textContent="Não reconheci a chave. Ela parece incompleta ou com espaço no meio. Volte ao site e use o botão de copiar."; return; }
-    if(lsSet(key,v)){ inp.value=""; toast("Chave "+name+" salva neste aparelho"); render(); }
+    const v=inp.value.trim(); const p=detectProvider(v);
+    if(!p){ st.className="status err"; st.textContent="Não reconheci a chave. Ela parece incompleta ou com espaço no meio. Volte ao site e use o botão de copiar."; return; }
+    if(lsSet(p.ls,v)){ inp.value=""; toast("Chave da "+p.name+" salva neste aparelho"); render(); }
     else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; }
   }},"Salvar chave");
-  const del=(k,label)=>h("button",{class:"ghost danger",type:"button",onclick:()=>{ lsSet(k,""); toast("Chave "+label+" apagada deste aparelho"); render(); }},"Apagar chave "+label);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   return h("section",{class:"panel cfg"},
     h("div",{class:"labelbar"},h("h3",{text:"⚙ Configurações"}),h("button",{type:"button",class:"icon ghost",onclick:()=>{S.cfg=false; render();}},"Fechar")),
-    h("p",{class:"small"},"IA: ", h("b",{text:hasG&&hasM?"Groq e Gemini ligados ✓":hasG?"Groq ligada ✓":hasM?"Gemini ligado ✓":"desligada"})),
-    h("p",{class:"small muted"},"Cole a chave grátis da Groq (",h("a",{href:"https://console.groq.com/keys",target:"_blank",rel:"noopener"},"console.groq.com/keys"),") ou do Gemini (",h("a",{href:"https://aistudio.google.com/app/apikey",target:"_blank",rel:"noopener"},"aistudio.google.com"),"). O app reconhece qual é. Com as duas, a Groq é usada primeiro. As chaves ficam só neste celular."),
+    h("p",{class:"small"},"IA: ", h("b",{text:on.length?on.map(p=>p.name).join(" + ")+" ✓":"desligada"})),
+    h("p",{class:"small muted",text:"Cole uma chave grátis por vez e toque em Salvar. O app reconhece de qual serviço ela é. Com mais de uma, se uma falhar ou chegar no limite do dia, a próxima assume sozinha. As chaves ficam só neste celular."}),
     h("label",{class:"f",for:"cfgKey"},"Chave da IA",inp),
-    h("div",{class:"row"},save,hasG?del(KEY_LS,"da Groq"):null,hasM?del("alv.gemKey","do Gemini"):null), st,
+    h("div",{class:"row"},save), st,
+    h("div",{class:"checks"},PROVIDERS.map(p=>{ const has=!!provKey(p);
+      return h("div",{class:"check",style:"justify-content:space-between"},
+        h("span",null,h("b",{text:p.name}),h("span",{class:"small muted",text:" · "+(has?"ligada ✓":p.site)})),
+        has?h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ lsSet(p.ls,""); toast("Chave da "+p.name+" apagada"); render(); }},"Apagar"):null); })),
     standalone ? h("p",{class:"small muted",text:"Você está usando o app instalado ✓"}) :
       installEvt ? h("div",{class:"row"},h("button",{type:"button",onclick:async()=>{ installEvt.prompt(); await installEvt.userChoice.catch(()=>{}); installEvt=null; render(); }},"📲 Instalar na tela inicial")) :
       h("p",{class:"small muted",text:"Para instalar: no Chrome, toque nos 3 pontinhos e em \"Adicionar à tela inicial\" ou \"Instalar app\"."}));
@@ -532,7 +557,7 @@ ${d.lyrics||"(Nenhuma letra prévia)"}`;
 }
 async function runAI(kind, statusEl, btns){
   const d=curDraft();
-  if(!hasAI()){ statusEl.className="status err"; statusEl.textContent="A IA está desligada. Toque em ⚙ lá em cima e cole sua chave da Groq ou do Gemini."; return; }
+  if(!hasAI()){ statusEl.className="status err"; statusEl.textContent="A IA está desligada. Toque em ⚙ lá em cima e cole uma chave grátis."; return; }
   if(kind==="refine" && !d.lyrics.trim()){ statusEl.className="status err"; statusEl.textContent="Escreva ou cole uma letra antes de lapidar."; return; }
   btns.forEach(b=>b.disabled=true); statusEl.className="status"; statusEl.textContent = kind==="compose" ? "Compondo… (título, tom, BPM, arranjo, estilo e letra)" : "Lapidando a letra…";
   try{
@@ -559,9 +584,11 @@ ${d.lyrics}`);
     btns.forEach(b=>b.disabled=false);
     statusEl.className="status err";
     statusEl.textContent =
-      e?.code==="bad_key" ? (String(e.message).startsWith("O Gemini")?e.message:"A IA recusou a chave. Confira em ⚙ se ela está certa e completa.") :
+      e?.code==="bad_key" ? (e.message&&e.message!=="bad_key"?e.message+" Confira em ⚙.":"A IA recusou a chave. Confira em ⚙ se ela está certa e completa.") :
       e?.code==="rate_limited" ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." :
       e?.code==="network" ? "Sem conexão com a IA. Confira a internet e tente de novo." :
+      e?.code==="no_key" ? "A IA está desligada. Toque em ⚙ lá em cima e cole uma chave grátis." :
+      (e?.code==="http"||e?.code==="empty") && e.message ? e.message :
       "A IA não respondeu no formato esperado. Tente de novo.";
   }
 }
@@ -1031,28 +1058,13 @@ function agentContext(){
   return t;
 }
 async function askChat(sys,msgs){
-  const eng=store.get("alv.eng","auto"), gk=store.get("alv.gemKey",""), qk=groqKey();
-  const useGem = eng==="gemini" || (eng==="auto" && !qk && !!gk);
-  if(useGem){
-    if(!gk) throw {message:"Cole sua chave do Gemini em “Motor de IA” abaixo."};
-    let t;
-    try{ t=await geminiCall({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))}); }
-    catch(e){ if(e.code==="rate_limited") throw {code:"rate_limited"}; if(e.code==="network") throw {message:"Não conectou ao Gemini. Verifique a internet."}; throw {message:e.message}; }
-    if(!t) throw {message:"O Gemini não devolveu texto. Tente de novo."};
-    return t;
+  try{ return await chatAny(sys,msgs,false); }
+  catch(e){
+    if(e?.code==="no_key") throw {message:"Ligue a IA: toque em ⚙ lá em cima e cole uma chave grátis."};
+    if(e?.code==="rate_limited") throw {code:"rate_limited"};
+    if(e?.code==="network") throw {message:"Sem conexão com a IA. Verifique a internet."};
+    throw {message:e?.message||"A IA não respondeu. Tente de novo."};
   }
-  if(!qk) throw {message:"Ligue a IA: cole a chave da Groq em ⚙ Configurações, ou a do Gemini em “Motor de IA” abaixo."};
-  let r;
-  try{ r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+qk},
-    body:JSON.stringify({model:MODEL,temperature:0.7,messages:[{role:"system",content:sys},...msgs.map(m=>({role:m.role,content:m.content}))]})}); }
-  catch{ throw {message:"Sem conexão com a IA. Verifique a internet."}; }
-  if(r.status===401||r.status===403) throw {message:"A chave da Groq foi recusada. Confira em ⚙ Configurações."};
-  if(r.status===429) throw {code:"rate_limited"};
-  if(!r.ok) throw {message:"A IA respondeu com erro "+r.status+". Tente de novo."};
-  const j=await r.json().catch(()=>({}));
-  const t=(j?.choices?.[0]?.message?.content||"").trim();
-  if(!t) throw {message:"A IA não devolveu texto. Tente de novo."};
-  return t;
 }
 function proAgents(wrap){
   if(!AGENTS[S.agent]) S.agent=store.get("alv.agent","sentinela");
@@ -1080,10 +1092,8 @@ function proAgents(wrap){
   const go1=h("button",{class:"primary",type:"button",onclick:()=>{ const t=q.value.trim(); if(!t){ q.focus(); return; } send(t); }},"Enviar"); btns.push(go1);
   const clr=h("div",{class:"row"});
   if(msgs.length) clr.append(h("button",{type:"button",class:"icon ghost",onclick:()=>{ clr.textContent=""; clr.append(h("span",{class:"confirm"},"Apagar esta conversa?",h("button",{type:"button",class:"danger",onclick:()=>{ saveChat(id,[]); render(); }},"Apagar"),h("button",{type:"button",onclick:()=>render()},"Cancelar"))); }},"Limpar conversa"));
-  const eng=store.get("alv.eng","auto");
-  const engSel=h("select",{id:"aiEng",onchange:e=>{ store.set("alv.eng",e.target.value==="auto"?"":e.target.value); toast("Motor de IA trocado"); }},[["auto","Automático"],["groq","Groq (chave nas Configurações)"],["gemini","Gemini (chave própria)"]].map(([v,t])=>h("option",{value:v,text:t,selected:eng===v})));
-  const keyIn=h("input",{type:"password",id:"gemKey",autocomplete:"off",placeholder:store.get("alv.gemKey","")?"Chave salva neste aparelho":"AQ.… ou AIza…",onchange:e=>{ store.set("alv.gemKey",e.target.value.trim()); e.target.value=""; toast("Chave do Gemini guardada neste aparelho"); render(); }});
-  const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel",""),placeholder:"Automático (o primeiro grátis que funcionar)",onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
+  const eng=lsGet("alv.eng");
+  const engSel=h("select",{id:"aiEng",onchange:e=>{ lsSet("alv.eng",e.target.value); toast("Preferência de IA salva"); }},[["","Automático (Groq → Gemini → Cerebras → OpenRouter)"],...PROVIDERS.map(p=>[p.id,p.name+" primeiro"+(provKey(p)?"":" (sem chave)")])].map(([v,t])=>h("option",{value:v,text:t,selected:eng===v})));
   wrap.append(
     h("section",{class:"panel"},pick),
     h("section",{class:"panel"},
@@ -1092,13 +1102,11 @@ function proAgents(wrap){
       h("div",{class:"row"},quick),
       h("label",{class:"f",for:"aiQ"},"Sua mensagem",q),
       h("div",{class:"row between"},go1,clr),st),
-    h("section",{class:"panel"},h("details",null,h("summary",{text:"Motor de IA dos agentes"}),
+    h("section",{class:"panel"},h("details",null,h("summary",{text:"Qual IA os agentes usam"}),
       h("div",{style:"display:flex;flex-direction:column;gap:12px"},
-        h("p",{class:"small muted",text:"Os agentes usam a mesma chave da Groq do Escritor (⚙ Configurações). Se preferir o Gemini, cole a chave dele aqui e escolha Gemini no motor."}),
-        h("div",{class:"grid"},h("label",{class:"f",for:"aiEng"},"Motor",engSel),h("label",{class:"f",for:"gemModel"},"Modelo do Gemini",modIn)),
-        h("label",{class:"f",for:"gemKey"},"Chave da API do Gemini",keyIn),
-        store.get("alv.gemKey","")?h("div",{class:"row"},h("button",{type:"button",class:"ghost danger",onclick:()=>{ store.set("alv.gemKey",""); toast("Chave do Gemini apagada"); render(); }},"Apagar chave do Gemini")):null,
-        h("p",{class:"small muted",text:"Crie a chave grátis no Google AI Studio (aistudio.google.com). As chaves e as conversas ficam só neste aparelho."})))));
+        h("p",{class:"small muted",text:"As chaves ficam em ⚙ Configurações, lá em cima. Aqui você só escolhe qual tentar primeiro; se ela falhar, a próxima assume."+(S.aiUsed?" Última resposta veio da "+S.aiUsed+".":"")}),
+        h("label",{class:"f",for:"aiEng"},"Tentar primeiro",engSel),
+        h("div",{class:"row"},h("button",{type:"button",onclick:()=>{ S.cfg=true; render(); window.scrollTo(0,0); }},"⚙ Abrir Configurações"))))));
   paintLog();
 }
 
