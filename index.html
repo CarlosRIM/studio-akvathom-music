@@ -998,7 +998,7 @@ function agentContext(){
   return t;
 }
 async function askChat(sys,msgs){
-  const eng=store.get("alv.eng","auto"), gk=store.get("alv.gemKey",""), model=store.get("alv.gemModel","gemini-2.5-flash"), qk=groqKey();
+  const eng=store.get("alv.eng","auto"), gk=store.get("alv.gemKey",""), model=store.get("alv.gemModel","gemini-3.8-flash"), qk=groqKey();
   const useGem = eng==="gemini" || (eng==="auto" && !qk && !!gk);
   if(useGem){
     if(!gk) throw {message:"Cole sua chave do Gemini em “Motor de IA” abaixo."};
@@ -1055,7 +1055,7 @@ function proAgents(wrap){
   const eng=store.get("alv.eng","auto");
   const engSel=h("select",{id:"aiEng",onchange:e=>{ store.set("alv.eng",e.target.value==="auto"?"":e.target.value); toast("Motor de IA trocado"); }},[["auto","Automático"],["groq","Groq (chave nas Configurações)"],["gemini","Gemini (chave própria)"]].map(([v,t])=>h("option",{value:v,text:t,selected:eng===v})));
   const keyIn=h("input",{type:"password",id:"gemKey",autocomplete:"off",placeholder:store.get("alv.gemKey","")?"Chave salva neste aparelho":"AIza…",onchange:e=>{ store.set("alv.gemKey",e.target.value.trim()); e.target.value=""; toast("Chave do Gemini guardada neste aparelho"); render(); }});
-  const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel","gemini-2.5-flash"),onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
+  const modIn=h("input",{type:"text",id:"gemModel",value:store.get("alv.gemModel","gemini-3.8-flash"),onchange:e=>store.set("alv.gemModel",e.target.value.trim())});
   wrap.append(
     h("section",{class:"panel"},pick),
     h("section",{class:"panel"},
