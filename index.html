@@ -302,10 +302,29 @@ let saveT; function saveDraftSoon(){ const d=curDraft(); if(!d) return; d.update
 // A chave fica só neste aparelho (localStorage). Nunca vai no código do site.
 const KEY_LS="alv.groqKey", MODEL="llama-3.3-70b-versatile";
 const groqKey = () => lsGet(KEY_LS).trim();
+const gemKey = () => lsGet("alv.gemKey").trim();
+const hasAI = () => !!(groqKey()||gemKey());
+async function geminiJson(prompt){
+  const model=lsGet("alv.gemModel")||"gemini-3.8-flash"; let r;
+  try{
+    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":gemKey()},
+      body:JSON.stringify({systemInstruction:{parts:[{text:"Responda sempre com um único objeto JSON válido, sem markdown."}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.8}})});
+  }catch{ throw err("network"); }
+  if(r.status===400||r.status===401||r.status===403) throw err("bad_key");
+  if(r.status===429) throw err("rate_limited");
+  if(!r.ok) throw err("http","HTTP "+r.status);
+  const j=await r.json();
+  let txt=(j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+  txt=txt.replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");
+  try{ return JSON.parse(txt); }catch{ throw err("format"); }
+}
 function err(code,msg){ const e=new Error(msg||code); e.code=code; return e; }
 const ai = {
   async json(prompt){
-    const k=groqKey(); if(!k) throw err("no_key");
+    const k=groqKey();
+    if(!k && gemKey()) return geminiJson(prompt);
+    if(!k) throw err("no_key");
     let r;
     try{
       r = await fetch("https://api.groq.com/openai/v1/chat/completions",{
@@ -405,23 +424,26 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 
 /* ---------- configurações ---------- */
 function cfgPanel(){
-  const has=!!groqKey();
-  const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:has?"Chave salva neste aparelho (gsk_…)":"Cole aqui sua chave gsk_…"});
+  const hasG=!!groqKey(), hasM=!!gemKey();
+  const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:"Cole aqui a chave (gsk_… ou AIza…)"});
   const st=h("div",{class:"status"});
   const save=h("button",{class:"primary",type:"button",onclick:()=>{
     const v=inp.value.trim();
-    if(!/^gsk_[A-Za-z0-9]{20,}$/.test(v)){ st.className="status err"; st.textContent="Isso não parece uma chave da Groq. Ela começa com gsk_."; return; }
-    if(lsSet(KEY_LS,v)){ inp.value=""; toast("Chave salva neste aparelho"); render(); }
+    let key=null, name="";
+    if(/^gsk_[A-Za-z0-9]{20,}$/.test(v)){ key=KEY_LS; name="da Groq"; }
+    else if(/^AIza[0-9A-Za-z_-]{20,}$/.test(v)){ key="alv.gemKey"; name="do Gemini"; }
+    if(!key){ st.className="status err"; st.textContent="Não reconheci a chave. A da Groq começa com gsk_ e a do Gemini com AIza. Confira se copiou ela inteira."; return; }
+    if(lsSet(key,v)){ inp.value=""; toast("Chave "+name+" salva neste aparelho"); render(); }
     else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; }
   }},"Salvar chave");
-  const del=has?h("button",{class:"ghost danger",type:"button",onclick:()=>{ lsSet(KEY_LS,""); toast("Chave apagada deste aparelho"); render(); }},"Apagar chave"):null;
+  const del=(k,label)=>h("button",{class:"ghost danger",type:"button",onclick:()=>{ lsSet(k,""); toast("Chave "+label+" apagada deste aparelho"); render(); }},"Apagar chave "+label);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   return h("section",{class:"panel cfg"},
     h("div",{class:"labelbar"},h("h3",{text:"⚙ Configurações"}),h("button",{type:"button",class:"icon ghost",onclick:()=>{S.cfg=false; render();}},"Fechar")),
-    h("p",{class:"small"},"IA do Escritor: ", h("b",{text:has?"ligada ✓":"desligada"})),
-    h("p",{class:"small muted"},"Use sua chave grátis da Groq. Pegue em ",h("a",{href:"https://console.groq.com/keys",target:"_blank",rel:"noopener"},"console.groq.com/keys"),". A chave fica guardada só neste celular, nunca no site, e ninguém mais vê."),
-    h("label",{class:"f",for:"cfgKey"},"Chave da Groq",inp),
-    h("div",{class:"row"},save,del), st,
+    h("p",{class:"small"},"IA: ", h("b",{text:hasG&&hasM?"Groq e Gemini ligados ✓":hasG?"Groq ligada ✓":hasM?"Gemini ligado ✓":"desligada"})),
+    h("p",{class:"small muted"},"Cole a chave grátis da Groq (",h("a",{href:"https://console.groq.com/keys",target:"_blank",rel:"noopener"},"console.groq.com/keys"),") ou do Gemini (",h("a",{href:"https://aistudio.google.com/app/apikey",target:"_blank",rel:"noopener"},"aistudio.google.com"),"). O app reconhece qual é. Com as duas, a Groq é usada primeiro. As chaves ficam só neste celular."),
+    h("label",{class:"f",for:"cfgKey"},"Chave da IA",inp),
+    h("div",{class:"row"},save,hasG?del(KEY_LS,"da Groq"):null,hasM?del("alv.gemKey","do Gemini"):null), st,
     standalone ? h("p",{class:"small muted",text:"Você está usando o app instalado ✓"}) :
       installEvt ? h("div",{class:"row"},h("button",{type:"button",onclick:async()=>{ installEvt.prompt(); await installEvt.userChoice.catch(()=>{}); installEvt=null; render(); }},"📲 Instalar na tela inicial")) :
       h("p",{class:"small muted",text:"Para instalar: no Chrome, toque nos 3 pontinhos e em \"Adicionar à tela inicial\" ou \"Instalar app\"."}));
@@ -499,7 +521,7 @@ ${d.lyrics||"(Nenhuma letra prévia)"}`;
 }
 async function runAI(kind, statusEl, btns){
   const d=curDraft();
-  if(!groqKey()){ statusEl.className="status err"; statusEl.textContent="A IA está desligada. Toque em ⚙ lá em cima e cole sua chave da Groq."; return; }
+  if(!hasAI()){ statusEl.className="status err"; statusEl.textContent="A IA está desligada. Toque em ⚙ lá em cima e cole sua chave da Groq ou do Gemini."; return; }
   if(kind==="refine" && !d.lyrics.trim()){ statusEl.className="status err"; statusEl.textContent="Escreva ou cole uma letra antes de lapidar."; return; }
   btns.forEach(b=>b.disabled=true); statusEl.className="status"; statusEl.textContent = kind==="compose" ? "Compondo… (título, tom, BPM, arranjo, estilo e letra)" : "Lapidando a letra…";
   try{
@@ -526,7 +548,7 @@ ${d.lyrics}`);
     btns.forEach(b=>b.disabled=false);
     statusEl.className="status err";
     statusEl.textContent =
-      e?.code==="bad_key" ? "A Groq recusou a chave. Confira em ⚙ se ela está certa." :
+      e?.code==="bad_key" ? "A IA recusou a chave. Confira em ⚙ se ela está certa e completa." :
       e?.code==="rate_limited" ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." :
       e?.code==="network" ? "Sem conexão com a IA. Confira a internet e tente de novo." :
       "A IA não respondeu no formato esperado. Tente de novo.";
@@ -540,7 +562,7 @@ function roomEscritor(root){
   bC.onclick=()=>runAI("compose",st,[bC,bR]); bR.onclick=()=>runAI("refine",st,[bC,bR]);
   root.append(h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 1 · Escritor","Da ideia à letra pronta","Escreva ou dite a ideia. A IA devolve título, tom, BPM, arranjo, prompt de estilo e a letra com as marcações de seção. Não gasta crédito de geração de áudio."),
-    !groqKey() ? h("div",{class:"row"},h("button",{type:"button",onclick:()=>{S.cfg=true; render(); window.scrollTo(0,0);}},"⚙ Ligar a IA (colar chave da Groq)")) : null,
+    !hasAI() ? h("div",{class:"row"},h("button",{type:"button",onclick:()=>{S.cfg=true; render(); window.scrollTo(0,0);}},"⚙ Ligar a IA (colar chave)")) : null,
     h("section",{class:"panel"},
       areaWithMic("Ideia / briefing","idea",{rows:3,ph:"Ex.: um samba rock sobre o baile de sábado em Osasco, refrão pra turma cantar junto"}),
       h("div",{class:"grid"},

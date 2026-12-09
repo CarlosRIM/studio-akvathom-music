@@ -1,5 +1,5 @@
 // Service worker do Estúdio Alvathom Music: deixa o app abrir mesmo sem internet.
-const CACHE = "alvathom-v3";
+const CACHE = "alvathom-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
