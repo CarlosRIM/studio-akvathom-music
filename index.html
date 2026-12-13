@@ -245,8 +245,8 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 const now = () => new Date().toISOString();
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2600); }
 async function copy(text){
-  try { await navigator.clipboard.writeText(text); toast("Copiado"); }
-  catch { toast("Não deu para copiar automático. Segure no texto e copie."); }
+  try { await navigator.clipboard.writeText(text); toast("Copiado"); return true; }
+  catch { toast("Não deu para copiar automático. Segure no texto e copie."); return false; }
 }
 const fmt = s => { if(!isFinite(s)) return "0:00"; const m=Math.floor(s/60), r=Math.floor(s%60); return m+":"+String(r).padStart(2,"0"); };
 const lsGet = k => { try{ return localStorage.getItem(k)||""; }catch{ return ""; } };
@@ -2003,6 +2003,34 @@ function roomMusicas(root){
   root.append(wrap);
 }
 function musField(label,input){ return h("label",{class:"f"},label,input); }
+/* Capa com IA sem chave/custo: monta o prompt padrão Alvathom, copia e abre
+   o compartilhamento do celular (Muse, WhatsApp…). A imagem gerada volta
+   pelo botão "Capa". Nada é enviado pelo app e nenhum dado sai daqui sem
+   o Carlos escolher o destino na folha de compartilhamento. */
+function capaPromptIA(m){
+  const titulo=(m.title||"Sem título").trim();
+  const estilo=m.estilo||"música brasileira";
+  const letra=String(m.letra||"").replace(/\[[^\]]*\]/g," ").replace(/\s+/g," ").trim().slice(0,500);
+  return [
+    "Crie uma capa de música quadrada 3000×3000 px, cinematográfica, no padrão Alvathom Music: fundo roxo escuro profundo, luz e detalhes dourados, clima de palco elegante, contraste alto e leitura perfeita em miniatura.",
+    "Título da música em destaque, escrito exatamente assim: \""+titulo+"\".",
+    "Assinatura no topo ou no rodapé: \"♪ ALVATHOM MUSIC ♪\". Monograma \"A\" dourado discreto, sem exagerar.",
+    "Estilo da música: "+estilo+". A cena deve traduzir esse ritmo e o sentimento da letra, com personagem em silhueta ou de costas — não invente rosto de pessoa real nem de artista conhecido.",
+    letra?("Trecho da letra para inspirar a cena (não escrever a letra na capa): \""+letra+"\""):"Sem letra cadastrada: crie a cena a partir do título e do estilo.",
+    "Sem marca d'água, sem texto extra, sem logotipo de outra marca. Entregue só a imagem quadrada da capa."
+  ].join("\n");
+}
+async function gerarCapaIA(m,statusEl){
+  const prompt=capaPromptIA(m);
+  m.capaPrompt=prompt; saveMusSoon(m);
+  const copiou=await copy(prompt);
+  const instrucao="Prompt da capa copiado. Cole no Muse (ou compartilhe), salve a imagem gerada e volte aqui: toque em Capa para colocar na música. Sem chave e sem custo neste app.";
+  if(statusEl) statusEl.textContent=instrucao;
+  if(navigator.share){
+    try{ await navigator.share({title:"Capa com IA — "+(m.title||"Alvathom"),text:prompt}); }
+    catch(e){ if(e&&e.name!=="AbortError") toast("Compartilhar não abriu. O prompt já está copiado: cole no Muse."); }
+  } else if(copiou) toast("Prompt copiado. Cole no Muse e depois toque em Capa.");
+}
 function musCard(m,list){
   const [selo,seloCls]=seloNuvem(m);
   const cov=m.capaThumb?h("img",{class:"cover",src:m.capaThumb,alt:"Capa de "+m.title}):h("div",{class:"cover",text:"sem capa"});
@@ -2020,9 +2048,12 @@ function musCard(m,list){
       else if(pCur()?.id===m.id) pAudio.play().catch(()=>{});
       else playMusica(m.id,list.filter(x=>x.blob).map(x=>x.id)); }},"▶ Tocar");
   if(pCur()?.id===m.id) playBtn.classList.add("on");
+  const capaStatus=h("p",{class:"small muted",text:"✦ Gerar capa com IA monta o prompt padrão Alvathom (roxo/dourado), copia e abre o compartilhamento. Cole no Muse, salve a imagem e volte: toque em Capa para colocar aqui."});
+  const capaIaBtn=()=>h("button",{type:"button",class:"icon",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>gerarCapaIA(m,capaStatus)},"✦ Gerar capa com IA");
   return h("div",{class:"track"},
     h("div",{style:"display:flex;flex-direction:column;gap:6px"},cov,capaIn,
-      h("button",{type:"button",class:"icon",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>capaIn.click()},"Capa")),
+      h("button",{type:"button",class:"icon",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>capaIn.click()},"Capa"),
+      capaIaBtn()),
     h("div",{class:"body"},
       h("div",{class:"isrc",text:m.code+" V"+m.version}),
       h("strong",{style:"font-family:var(--f-display);font-size:18px",text:m.title}),
@@ -2036,6 +2067,9 @@ function musCard(m,list){
       m.blob?playBtn:h("p",{class:"small muted",text:"Áudio não está neste aparelho (restaure um backup com áudios)."}),
       m.lrc?h("p",{class:"small muted",text:"🎤 Letra sincronizada (LRC) pronta para karaokê"}):null,
       h("details",null,h("summary",{text:"Ficha: letra, estilo, direitos"}),
+        h("div",{class:"row"},capaIaBtn(),
+          h("button",{type:"button",class:"icon",onclick:()=>capaIn.click()},"Capa (colocar imagem)")),
+        capaStatus,
         h("div",{class:"grid"},
           musField("Título",txt("title")),
           musField("Estilo",sel("estilo",ESTILOS)),
