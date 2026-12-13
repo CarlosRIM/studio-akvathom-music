@@ -195,6 +195,32 @@ button[data-mus-play].on{outline:2px solid var(--brass)}
 .pin-card{width:min(100%,420px);max-height:92vh;overflow-y:auto;background:var(--panel);border:1px solid rgba(217,178,111,.45);
   border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .pin-card input{font-size:22px;letter-spacing:.35em;text-align:center;min-height:56px}
+/* biblioteca visual + Canta Comigo */
+nav.tabs .in{grid-template-columns:repeat(8,1fr)}
+nav.tabs button{font-size:9.5px;padding-inline:1px}
+.lib-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (min-width:560px){.lib-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lib-card{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lib-cover{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+  background:repeating-linear-gradient(135deg,var(--soft) 0 10px,var(--bg) 10px 20px);display:grid;place-items:center;color:var(--muted);font-family:var(--f-mono);font-size:12px;text-align:center}
+.lib-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lib-card.playing .lib-cover{outline:2px solid var(--brass);box-shadow:0 0 18px rgba(217,178,111,.35)}
+.lib-title{font-family:var(--f-display);font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.lib-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lib-actions button{justify-content:center;padding:8px 6px;font-size:13px}
+.k-stage{text-align:center;align-items:center;background:radial-gradient(100% 90% at 50% 0%,rgba(124,58,160,.5),rgba(24,17,31,.2)),linear-gradient(180deg,var(--panel-2),var(--panel))}
+.k-cover{width:min(62vw,260px);aspect-ratio:1;border-radius:18px;object-fit:cover;border:1px solid rgba(217,178,111,.5);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.k-lyric{min-height:132px;display:flex;flex-direction:column;justify-content:center;gap:8px;width:100%}
+.k-lyric .prev,.k-lyric .next{color:var(--muted);font-size:16px}
+.k-lyric .cur{font-family:var(--f-display);font-weight:800;font-size:clamp(24px,7vw,36px);line-height:1.2;color:var(--brass);text-wrap:balance}
+.k-plain{max-height:240px;overflow:auto;text-align:left;white-space:pre-wrap;width:100%}
+.k-count{font-family:var(--f-display);font-weight:800;font-size:64px;color:var(--brass)}
+.k-queue{display:flex;flex-direction:column;gap:8px}
+.k-qitem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
+.k-qnum{flex:none;width:34px;height:34px;border-radius:50%;background:var(--gold);color:var(--brass-ink);display:grid;place-items:center;font-weight:800}
+.k-qtxt{flex:1;min-width:0}.k-qtxt b,.k-qtxt span{display:block;overflow-wrap:anywhere}
+.k-stars button{font-size:30px;min-height:48px;padding:4px 8px}
+.k-stars button.on{color:var(--brass);border-color:var(--brass)}
 </style>
 </head>
 <body>
@@ -329,7 +355,7 @@ async function readZip(file){
 function audioExt(t){ const m=/\.([a-z0-9]{2,4})$/i.exec(t.name||""); if(m) return m[1].toLowerCase(); const ty=t.type||""; return ty.includes("wav")?"wav":ty.includes("mp4")||ty.includes("m4a")?"m4a":ty.includes("ogg")?"ogg":"mp3"; }
 
 /* ---------- estado ---------- */
-const S = { drafts:[], takes:[], catalog:[], musicas:[], musQ:"", musEstilo:"", musSelo:"", musSort:"recentes", musShowArch:false, cur:null, tab:"escritor", cfg:false, menu:false, unlocked:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
+const S = { drafts:[], takes:[], catalog:[], musicas:[], musQ:"", musEstilo:"", musSelo:"", musSort:"recentes", musShowArch:false, musView:lsGet("alv.musView")||"grade", cur:null, tab:"escritor", cfg:false, menu:false, unlocked:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
 const curDraft = () => S.drafts.find(d=>d.id===S.cur);
 const draftTakes = () => S.takes.filter(t=>t.projectId===S.cur).sort((a,b)=>a.number-b.number);
 function newDraft(extra){
@@ -601,7 +627,7 @@ function openCfg(){ requireUnlock(()=>{ S.cfg=true; render(); window.scrollTo(0,
 
 const MENU_DESC = {
   escritor:"Da ideia à letra pronta", musico:"Criar música (Suno, Kaggle ou manual)",
-  musicas:"Subir e ouvir suas músicas", takes:"Comparar versões da faixa",
+  musicas:"Biblioteca com capas: subir e ouvir", cantacomigo:"Karaokê da família com suas músicas", takes:"Comparar versões da faixa",
   lapidador:"Cortar e melhorar o áudio", catalogo:"Faixas finais, ISRC, capas e backup 🔒",
   pro:"Agentes, lançamento e direitos 🔒"
 };
@@ -682,6 +708,7 @@ const TABS = [
   ["escritor","Escritor",'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
   ["musico","Criar",'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
   ["musicas","Músicas",'<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'],
+  ["cantacomigo","Canta",'<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'],
   ["takes","Takes",'<path d="M3 6h18M3 12h18M3 18h12"/>'],
   ["lapidador","Lapidador",'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'],
   ["catalogo","Catálogo",'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'],
@@ -715,8 +742,8 @@ function render(){
   if(PROTECTED_TABS.has(S.tab) && (isLocked() || !hasPin())){
     room.append(lockedPanel(S.tab==="catalogo"?"Catálogo":"PRO")); paintMics(); return;
   }
-  if(!curDraft() && S.tab!=="musicas"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
-  ({escritor:roomEscritor,musico:roomMusico,musicas:roomMusicas,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro})[S.tab](room);
+  if(!curDraft() && S.tab!=="musicas" && S.tab!=="cantacomigo"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
+  ({escritor:roomEscritor,musico:roomMusico,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro})[S.tab](room);
   paintMics();
 }
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
@@ -1862,19 +1889,20 @@ function buildPlayerBar(){
     h("div",{class:"p-tools"},
       h("button",{type:"button",class:"icon",id:"pShuffle",onclick:()=>{ P.shuffle=!P.shuffle; lsSet("alv.pShuffle",P.shuffle?"1":""); paintPlayerTools(); }},"🔀"),
       h("button",{type:"button",class:"icon",id:"pRepeat",onclick:()=>{ P.repeat=P.repeat==="off"?"all":P.repeat==="all"?"one":"off"; lsSet("alv.pRepeat",P.repeat); paintPlayerTools(); }},"🔁"),
-      h("button",{type:"button",class:"icon",id:"pSpeed",onclick:()=>{ const opts=[0.75,0.9,1,1.25]; P.speed=opts[(opts.indexOf(P.speed)+1)%opts.length]; pAudio.playbackRate=P.speed; lsSet("alv.pSpeed",String(P.speed)); paintPlayerTools(); }},"1×"),
+      h("button",{type:"button",class:"icon",id:"pSpeed",onclick:()=>{ const opts=[0.75,0.9,1,1.25]; P.speed=opts[(opts.indexOf(P.speed)+1)%opts.length]; applyRate(); lsSet("alv.pSpeed",String(P.speed)); paintPlayerTools(); }},"1×"),
       h("span",{id:"pLyric",class:"p-lyric small muted"})));
-  document.body.append(bar);
+  pAudio.hidden=true; document.body.append(bar,pAudio);
   pAudio.addEventListener("play",paintPlayerTools);
   pAudio.addEventListener("pause",()=>{ paintPlayerTools(); savePlayerState(); });
   pAudio.addEventListener("loadedmetadata",()=>{ $("#pDur").textContent=fmt(pAudio.duration); });
   pAudio.addEventListener("timeupdate",()=>{
     if(isFinite(pAudio.duration)&&pAudio.duration>0){ $("#pRange").value=String(Math.round(pAudio.currentTime/pAudio.duration*1000)); }
     $("#pNow").textContent=fmt(pAudio.currentTime);
-    paintLrcLine();
+    paintLrcLine(); paintKaraoke();
     if(Date.now()-P.lastSave>3000){ P.lastSave=Date.now(); savePlayerState(); }
   });
   pAudio.addEventListener("ended",()=>{
+    if(K.active && K.current){ K.finished=true; K.active=false; applyRate(); if(S.tab==="cantacomigo") render(); return; }
     if(P.repeat==="one"){ pAudio.currentTime=0; pAudio.play().catch(()=>{}); return; }
     if(P.shuffle && P.queue.length>1){ let n=P.idx; while(n===P.idx) n=Math.floor(Math.random()*P.queue.length); P.idx=n; loadCurrent(true); return; }
     if(P.idx<P.queue.length-1){ P.idx++; loadCurrent(true); }
@@ -1901,6 +1929,11 @@ function paintPlayerTools(){
   $("#pSpeed").textContent=String(P.speed).replace(".",",")+"×";
   if("mediaSession" in navigator) navigator.mediaSession.playbackState=pAudio.paused?"paused":"playing";
 }
+function applyRate(){
+  const tom=K.active?K.tom:0, vel=K.active?K.speed:P.speed;
+  pAudio.preservesPitch = tom===0;
+  pAudio.playbackRate = vel*Math.pow(2,tom/12);
+}
 function paintLrcLine(){
   const el=$("#pLyric"); if(!el) return;
   if(!P.lrcLines.length){ el.textContent=""; return; }
@@ -1911,7 +1944,7 @@ function loadCurrent(autoplay, seekTo){
   const m=pCur(); if(!m||!m.blob) return;
   buildPlayerBar();
   if(P.url) URL.revokeObjectURL(P.url);
-  P.url=URL.createObjectURL(m.blob); pAudio.src=P.url; pAudio.playbackRate=P.speed;
+  P.url=URL.createObjectURL(m.blob); pAudio.src=P.url; applyRate();
   P.lrcLines=parseLrc(m.lrc);
   const bar=$("#playerBar"); bar.hidden=false; document.body.classList.add("has-player");
   $("#pTitle").textContent=m.title; $("#pCode").textContent=m.code+" V"+m.version+(m.estilo?" · "+m.estilo:"");
@@ -1925,7 +1958,7 @@ function loadCurrent(autoplay, seekTo){
   if(seekTo) pAudio.addEventListener("loadedmetadata",()=>{ pAudio.currentTime=seekTo; },{once:true});
   if(autoplay) pAudio.play().catch(()=>toast("Toque em ▶ para ouvir."));
   paintPlayerTools(); paintLrcLine(); savePlayerState();
-  if(S.tab==="musicas") document.querySelectorAll("[data-mus-play]").forEach(b=>b.classList.toggle("on",b.dataset.musPlay===m.id));
+  if(S.tab==="musicas"){ document.querySelectorAll("[data-lib-card]").forEach(c=>c.classList.toggle("playing",c.dataset.libCard===m.id)); document.querySelectorAll("[data-mus-play]").forEach(b=>b.classList.toggle("on",b.dataset.musPlay===m.id)); }
 }
 function playMusica(id, queueIds){
   const q=(queueIds&&queueIds.length?queueIds:musAtivas().map(m=>m.id)).filter(x=>musById(x)?.blob);
@@ -1995,10 +2028,18 @@ function roomMusicas(root){
     h("div",{class:"grid"},selEstilo,selSelo,selSort),
     h("div",{class:"row"},
       h("button",{type:"button",onclick:()=>{ const q=list.filter(m=>m.blob); if(q.length) playMusica(q[0].id,q.map(m=>m.id)); else toast("Nenhuma música para tocar."); }},"▶ Tocar tudo da lista"),
-      h("button",{type:"button",class:"ghost",onclick:()=>{ S.musShowArch=!S.musShowArch; render(); }},S.musShowArch?"Esconder arquivadas":"Ver arquivadas"))));
+      h("button",{type:"button",class:"ghost",onclick:()=>{ S.musShowArch=!S.musShowArch; render(); }},S.musShowArch?"Esconder arquivadas":"Ver arquivadas"),
+      h("button",{type:"button",class:S.musView==="grade"?"primary":"",onclick:()=>{ S.musView="grade"; lsSet("alv.musView","grade"); render(); }},"▦ Grade de capas"),
+      h("button",{type:"button",class:S.musView==="lista"?"primary":"",onclick:()=>{ S.musView="lista"; lsSet("alv.musView","lista"); render(); }},"☰ Lista / ficha"))));
   const panel=h("section",{class:"panel"});
   if(!list.length) panel.append(h("div",{class:"empty",text:S.musicas.length?"Nenhuma música bate com a busca/filtro.":"Nenhuma música ainda. Toque em ＋ Subir música e escolha os arquivos do celular."}));
-  for(const m of list) panel.append(musCard(m,list));
+  else if(S.musView==="grade"){
+    panel.append(h("div",{class:"labelbar"},h("h3",{text:"📚 Biblioteca"}),h("span",{class:"chip",text:list.length+" música(s)"})));
+    const grid=h("div",{class:"lib-grid"});
+    for(const m of list) grid.append(libCard(m,list));
+    panel.append(grid);
+    panel.append(h("p",{class:"small muted",text:"Toque em ▶ Tocar para ouvir ou em 🎤 Canta para ir ao karaokê. Para editar letra, capa e ficha, mude para ☰ Lista / ficha."}));
+  } else for(const m of list) panel.append(musCard(m,list));
   wrap.append(panel);
   root.append(wrap);
 }
@@ -2090,6 +2131,188 @@ function musCard(m,list){
         h("button",{type:"button",class:"icon ghost danger",onclick:async()=>{
           if(!confirm(m.archived?"Desarquivar "+m.code+"?":"Arquivar "+m.code+" V"+m.version+"? O código não é reutilizado e o áudio continua guardado.")) return;
           m.archived=!m.archived; saveMusSoon(m); render(); }},m.archived?"Desarquivar":"Arquivar"))));
+}
+
+
+/* ----- biblioteca visual (grade de capas) ----- */
+function libCard(m,list){
+  const [selo,seloCls]=seloNuvem(m);
+  const cover=h("div",{class:"lib-cover"},
+    m.capaThumb?h("img",{src:m.capaThumb,alt:"Capa de "+m.title}):h("span",{text:"♪\nsem capa"}));
+  const card=h("article",{class:"lib-card"+(pCur()?.id===m.id?" playing":""),"data-lib-card":m.id},
+    cover,
+    h("div",null,
+      h("div",{class:"lib-title",text:m.title}),
+      h("div",{class:"isrc",style:"font-size:12.5px",text:m.code+" V"+m.version}),
+      h("div",{class:"row",style:"margin-top:4px"},
+        m.estilo?h("span",{class:"chip brass",text:m.estilo}):null,
+        h("span",{class:"chip mono",text:fmt(m.duration||0)}),
+        m.lrc?h("span",{class:"chip ok",text:"🎤 LRC"}):null,
+        h("span",{class:"chip "+seloCls,text:selo}))),
+    h("div",{class:"lib-actions"},
+      m.blob?h("button",{type:"button",class:"primary","data-mus-play":m.id,onclick:()=>{
+        if(pCur()?.id===m.id && !pAudio.paused) pAudio.pause();
+        else if(pCur()?.id===m.id) pAudio.play().catch(()=>{});
+        else { K.active=false; applyRate(); playMusica(m.id,list.filter(x=>x.blob).map(x=>x.id)); }
+      }},"▶ Tocar"):h("button",{type:"button",disabled:true},"Sem áudio"),
+      h("button",{type:"button",onclick:()=>{ K.selected=m.id; saveKaraoke(); go("cantacomigo"); }},"🎤 Canta")));
+  if(pCur()?.id===m.id) card.querySelector("[data-mus-play]")?.classList.add("on");
+  return card;
+}
+
+/* ----- sala Canta Comigo (karaokê da família) -----
+   Usa as músicas do próprio app. Letra sincronizada vem do campo LRC
+   da ficha. Tom muda a velocidade junto (limite do navegador) — aviso
+   na tela. Fila, tom, velocidade e pontuação ficam neste aparelho. */
+const K_LS="alv.karaoke.v1";
+const K={ queue:[], singer:"", selected:"", current:null, tom:0, speed:1, scores:[],
+  active:false, finished:false, count:0, offset:0 };
+try{ const k=JSON.parse(lsGet(K_LS)||"null");
+  if(k){ K.queue=Array.isArray(k.queue)?k.queue:[]; K.singer=k.singer||""; K.selected=k.selected||"";
+    K.tom=Math.max(-6,Math.min(6,Number(k.tom)||0)); K.speed=[0.75,0.9,1,1.1].includes(k.speed)?k.speed:1;
+    K.scores=Array.isArray(k.scores)?k.scores:[]; K.offset=Number(k.offset)||0; }
+}catch{}
+function saveKaraoke(){ lsSet(K_LS,JSON.stringify({queue:K.queue,singer:K.singer,selected:K.selected,
+  tom:K.tom,speed:K.speed,scores:K.scores.slice(-100),offset:K.offset})); }
+function kSong(){ return musById(K.current?.id)||musById(K.selected)||musAtivas().find(m=>m.blob)||null; }
+function startKaraoke(entry){
+  const m=musById(entry.id);
+  if(!m?.blob){ toast("Essa música não tem áudio neste aparelho."); return; }
+  K.current={id:m.id,singer:entry.singer||"Família"}; K.finished=false; K.count=3;
+  K.selected=m.id; saveKaraoke(); render();
+  const tick=()=>{
+    if(K.count>0){ const el=$("#kCount"); if(el) el.textContent=String(K.count);
+      K.count--; setTimeout(tick,800); return; }
+    const el=$("#kCount"); if(el) el.textContent="🎤";
+    K.active=true; playMusica(m.id,[m.id]); applyRate();
+    setTimeout(()=>{ if(S.tab==="cantacomigo") render(); },350);
+  };
+  tick();
+}
+function paintKaraoke(){
+  if(S.tab!=="cantacomigo"||!K.active) return;
+  const box=$("#kLyric"); if(!box) return;
+  const lines=P.lrcLines;
+  if(!lines.length) return;
+  const t=pAudio.currentTime+K.offset;
+  let i=-1; for(let j=0;j<lines.length;j++){ if(lines[j].t<=t) i=j; else break; }
+  const set=(id,txt)=>{ const el=$(id); if(el&&el.textContent!==txt) el.textContent=txt; };
+  set("#kPrev",i>0?lines[i-1].text:"");
+  set("#kCur",i>=0?lines[i].text:"♪ ♪ ♪");
+  set("#kNext",i+1<lines.length?lines[i+1].text:"");
+  const tm=$("#kTime"); if(tm) tm.textContent=fmt(pAudio.currentTime)+" / "+fmt(pAudio.duration||0);
+}
+function roomCantaComigo(root){
+  const ativas=musAtivas().filter(m=>m.blob);
+  const m=kSong();
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},
+    head("Sala · Canta Comigo","🎤 Karaokê da família","Cante com as suas músicas do app, letra sincronizada pelo LRC da ficha. Monte a fila, ajuste tom e velocidade e dê a pontuação no fim."));
+  /* palco */
+  const stage=h("section",{class:"panel k-stage",id:"kStage"});
+  if(!ativas.length){
+    stage.append(h("div",{class:"empty",text:"Nenhuma música com áudio ainda. Suba músicas na sala Músicas e volte para cantar."}),
+      h("button",{type:"button",class:"primary big",onclick:()=>go("musicas")},"Ir para Músicas"));
+  } else if(m){
+    stage.append(
+      h("span",{class:"chip brass",text:"♪ ALVATHOM MUSIC ♪"}),
+      m.capaThumb?h("img",{class:"k-cover",src:m.capaThumb,alt:"Capa de "+m.title})
+        :h("div",{class:"k-cover lib-cover",style:"width:min(62vw,260px)"},h("span",{text:"♪\nsem capa"})),
+      h("h2",{text:m.title}),
+      h("p",{class:"small muted",text:m.code+" V"+m.version+(m.estilo?" · "+m.estilo:"")+
+        (K.current?" · cantando: "+K.current.singer:"")}),
+      h("div",{class:"k-count",id:"kCount",text:K.active?"🎤":""}),
+      m.lrc?h("div",{class:"k-lyric",id:"kLyric"},
+          h("div",{class:"prev",id:"kPrev"}),
+          h("div",{class:"cur",id:"kCur",text:K.active?"♪ ♪ ♪":"Toque em Cantar para começar"}),
+          h("div",{class:"next",id:"kNext"}))
+        :h("div",{class:"k-plain copybox",text:m.letra||"Sem letra sincronizada nesta música. Cole o LRC na ficha (Músicas → Lista / ficha) para a letra acompanhar a música."}),
+      h("p",{class:"small muted mono",id:"kTime",text:""}),
+      h("div",{class:"row",style:"justify-content:center"},
+        h("button",{type:"button",class:"primary big",onclick:()=>{
+          if(K.active&&pCur()?.id===m.id){ pAudio.paused?pAudio.play().catch(()=>{}):pAudio.pause(); setTimeout(render,200); }
+          else startKaraoke({id:m.id,singer:K.singer.trim()||"Família"});
+        }},K.active&&pCur()?.id===m.id&&!pAudio.paused?"⏸ Pausar":"▶ Cantar"),
+        h("button",{type:"button",onclick:()=>{ pAudio.currentTime=0; }},"↺ Recomeçar"),
+        h("button",{type:"button",onclick:()=>{ const el=$("#kStage");
+          if(document.fullscreenElement) document.exitFullscreen?.();
+          else el?.requestFullscreen?.().catch(()=>toast("Tela cheia não abriu neste navegador.")); }},"⛶ Modo festa (TV)")));
+    /* tom + velocidade + sincronia */
+    const tomLbl=h("b",{text:(K.tom>0?"+":"")+K.tom});
+    stage.append(
+      h("div",{class:"grid",style:"width:100%"},
+        h("div",null,h("p",{class:"small muted",text:"Tom (semitons)"}),
+          h("div",{class:"row",style:"justify-content:center"},
+            h("button",{type:"button","aria-label":"Baixar tom",onclick:()=>{ K.tom=Math.max(-6,K.tom-1); saveKaraoke(); applyRate(); render(); }},"−"),
+            tomLbl,
+            h("button",{type:"button","aria-label":"Subir tom",onclick:()=>{ K.tom=Math.min(6,K.tom+1); saveKaraoke(); applyRate(); render(); }},"+"))),
+        h("div",null,h("p",{class:"small muted",text:"Velocidade"}),
+          h("div",{class:"row",style:"justify-content:center"},
+            [0.75,0.9,1,1.1].map(v=>h("button",{type:"button",class:K.speed===v?"primary":"",
+              onclick:()=>{ K.speed=v; saveKaraoke(); applyRate(); render(); }},String(v).replace(".",",")+"×")))),
+        h("div",null,h("p",{class:"small muted",text:"Letra adiantar/atrasar"}),
+          h("div",{class:"row",style:"justify-content:center"},
+            h("button",{type:"button",onclick:()=>{ K.offset-=0.5; saveKaraoke(); render(); }},"−0,5s"),
+            h("b",{text:(K.offset>0?"+":"")+String(K.offset).replace(".",",")+"s"}),
+            h("button",{type:"button",onclick:()=>{ K.offset+=0.5; saveKaraoke(); render(); }},"+0,5s")))),
+      h("p",{class:"small muted",text:"Aviso honesto: no navegador, mudar o tom muda um pouquinho a velocidade junto."}));
+    /* pontuação */
+    if(K.finished&&K.current){
+      const mine=K.scores.filter(x=>x.id===K.current.id&&x.singer===K.current.singer).slice(-1)[0];
+      stage.append(h("h3",{text:"⭐ Pontuação de "+K.current.singer}),
+        h("div",{class:"row k-stars",style:"justify-content:center"},
+          [1,2,3,4,5].map(n=>h("button",{type:"button",class:mine&&mine.stars>=n?"on":"",
+            "aria-label":n+" estrela(s)",onclick:()=>{
+              K.scores.push({id:K.current.id,singer:K.current.singer,stars:n,at:now()});
+              saveKaraoke(); toast("⭐".repeat(n)+" para "+K.current.singer); render();
+            }},"★"))),
+        K.queue.length?h("button",{type:"button",class:"primary big",onclick:()=>{
+          const next=K.queue.shift(); saveKaraoke(); startKaraoke(next);
+        }},"▶ Próximo da fila: "+K.queue[0].singer):null);
+    }
+  }
+  wrap.append(stage);
+  /* fila da família */
+  const singerIn=h("input",{type:"text",placeholder:"Nome de quem vai cantar",value:K.singer,
+    oninput:e=>{ K.singer=e.target.value; saveKaraoke(); }});
+  const songSel=h("select",{"aria-label":"Escolher música para a fila",
+    onchange:e=>{ K.selected=e.target.value; saveKaraoke(); render(); }},
+    ativas.map(x=>h("option",{value:x.id,text:x.title+" ("+x.code+")"+(x.lrc?" 🎤":""),selected:m&&x.id===m.id})));
+  const fila=h("section",{class:"panel"},
+    h("h3",{text:"👨‍👩‍👦 Fila da família"}),
+    h("div",{class:"grid"},musField("Cantor(a)",singerIn),musField("Música",songSel)),
+    h("div",{class:"row"},
+      h("button",{type:"button",class:"primary",onclick:()=>{
+        if(!songSel.value){ toast("Suba uma música primeiro."); return; }
+        K.queue.push({id:songSel.value,singer:K.singer.trim()||"Família"});
+        saveKaraoke(); render(); toast("Entrou na fila ✓");
+      }},"＋ Entrar na fila"),
+      h("a",{href:"https://studioalvathommusic.com.br/canta-comigo/",target:"_blank",rel:"noopener",
+        class:"chip brass",style:"padding:10px 14px;text-decoration:none"},"🌐 Karaokê no site")));
+  if(K.queue.length){
+    const q=h("div",{class:"k-queue"});
+    K.queue.forEach((entry,i)=>{
+      const song=musById(entry.id);
+      q.append(h("div",{class:"k-qitem"},
+        h("span",{class:"k-qnum",text:String(i+1)}),
+        h("div",{class:"k-qtxt"},h("b",{text:entry.singer}),
+          h("span",{class:"small muted",text:song?song.title+" · "+song.code:"música removida"})),
+        h("button",{type:"button",class:"primary",onclick:()=>{
+          K.queue.splice(i,1); saveKaraoke(); startKaraoke(entry); }},"▶ Cantar"),
+        h("button",{type:"button",class:"icon ghost danger","aria-label":"Tirar da fila",
+          onclick:()=>{ K.queue.splice(i,1); saveKaraoke(); render(); }},"✕")));
+    });
+    fila.append(q);
+  } else fila.append(h("p",{class:"small muted",text:"Fila vazia. Escolha o cantor e a música e toque em Entrar na fila."}));
+  if(K.scores.length){
+    fila.append(h("h3",{text:"🏆 Últimas pontuações"}),
+      h("div",{class:"k-queue"},K.scores.slice(-5).reverse().map(x=>
+        h("div",{class:"k-qitem"},h("div",{class:"k-qtxt"},
+          h("b",{text:"⭐".repeat(x.stars)+" "+x.singer}),
+          h("span",{class:"small muted",text:musById(x.id)?.title||""}))))));
+  }
+  wrap.append(fila);
+  root.append(wrap);
+  paintKaraoke();
 }
 
 /* ---------- carregar ---------- */
