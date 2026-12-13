@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Estúdio Alvathom Music</title>
-<meta name="description" content="Estúdio musical pessoal no celular: Escritor com IA, pacote para o Suno, comparador de takes, Lapidador de áudio e catálogo com ISRC.">
+<meta name="description" content="Estúdio musical pessoal no celular: Escritor com IA, criação de música com Suno (Kie.ai) ou grátis no Kaggle, comparador de takes, Lapidador de áudio e catálogo com ISRC.">
 <meta name="theme-color" content="#0e0a13">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -157,6 +157,28 @@ button.agent.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass
 .msg.ai .bubble{background:var(--soft)}
 .msg .row button{min-height:32px;padding:4px 10px;font-size:12px}
 @media (prefers-reduced-motion:no-preference){.panel,.take{transition:border-color .2s}}
+
+nav.tabs .in{grid-template-columns:repeat(7,1fr)}
+nav.tabs button{font-size:10px}
+body.has-player .toast{bottom:calc(222px + env(safe-area-inset-bottom,0px))}
+body.has-player{padding-bottom:calc(210px + env(safe-area-inset-bottom,0px))}
+#playerBar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:19;
+  background:rgba(24,17,31,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-top:1px solid rgba(217,178,111,.35);padding:8px max(12px,env(safe-area-inset-left,0px)) 8px max(12px,env(safe-area-inset-right,0px))}
+#playerBar .p-main,#playerBar .p-seek,#playerBar .p-tools{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.p-cover{width:44px;height:44px;flex:none;border-radius:8px;background:var(--soft);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--brass);overflow:hidden}
+.p-cover img{width:100%;height:100%;object-fit:cover}
+.p-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.p-info b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-play{min-width:52px;justify-content:center;font-size:17px}
+.p-seek{margin-top:2px}.p-seek input{flex:1}
+.p-tools{margin-top:2px}.p-tools button.on{border-color:var(--brass);color:var(--brass)}
+.p-lyric{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;font-style:italic}
+.dropzone{align-items:center;text-align:center}
+.dropzone.drag{border-color:var(--brass);outline:2px dashed var(--brass)}
+button.big{font-size:17px;padding:14px 28px;min-height:54px}
+button[data-mus-play].on{outline:2px solid var(--brass)}
 </style>
 </head>
 <body>
@@ -224,20 +246,20 @@ const GENRES = ["Samba Rock","Pagode","MPB","Sertanejo","Rock","Samba","Forró",
 const KEYS = ["C Maior","D Maior","E Maior","F Maior","G Maior","A Maior","B♭ Maior","A menor","D menor","E menor","G menor","C menor"];
 
 /* ---------- IndexedDB ---------- */
-const DB_NAME="alvathomEstudio", DB_VER=1;
+const DB_NAME="alvathomEstudio", DB_VER=2;
 let dbp;
 function openDb(){
   return dbp ||= new Promise((res,rej)=>{
     let r; try { r = indexedDB.open(DB_NAME, DB_VER); } catch(e){ rej(e); return; }
     r.onupgradeneeded = () => { const d=r.result;
-      for (const s of ["drafts","takes","catalog"]) if(!d.objectStoreNames.contains(s)) d.createObjectStore(s,{keyPath:"id"}); };
+      for (const s of ["drafts","takes","catalog","musicas","meta"]) if(!d.objectStoreNames.contains(s)) d.createObjectStore(s,{keyPath:"id"}); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
 async function dbAll(store){ try{ const d=await openDb(); return await new Promise((res,rej)=>{ const q=d.transaction(store).objectStore(store).getAll(); q.onsuccess=()=>res(q.result||[]); q.onerror=()=>rej(q.error);}); }catch{ return memStore[store].slice(); } }
 async function dbPut(store,obj){ memUpsert(store,obj); try{ const d=await openDb(); await new Promise((res,rej)=>{ const t=d.transaction(store,"readwrite"); t.objectStore(store).put(obj); t.oncomplete=res; t.onerror=()=>rej(t.error);}); }catch{ persistWarn(); } }
 async function dbDel(store,id){ memStore[store]=memStore[store].filter(x=>x.id!==id); try{ const d=await openDb(); await new Promise((res,rej)=>{ const t=d.transaction(store,"readwrite"); t.objectStore(store).delete(id); t.oncomplete=res; t.onerror=()=>rej(t.error);}); }catch{} }
-const memStore={drafts:[],takes:[],catalog:[]};
+const memStore={drafts:[],takes:[],catalog:[],musicas:[],meta:[]};
 function memUpsert(s,o){ const i=memStore[s].findIndex(x=>x.id===o.id); if(i>=0) memStore[s][i]=o; else memStore[s].push(o); }
 let warned=false; function persistWarn(){ if(!warned){ warned=true; toast("Este navegador não está guardando dados. Faça backup antes de fechar."); } }
 // Pede ao navegador para não apagar o estúdio quando o celular ficar sem espaço.
@@ -288,7 +310,7 @@ async function readZip(file){
 function audioExt(t){ const m=/\.([a-z0-9]{2,4})$/i.exec(t.name||""); if(m) return m[1].toLowerCase(); const ty=t.type||""; return ty.includes("wav")?"wav":ty.includes("mp4")||ty.includes("m4a")?"m4a":ty.includes("ogg")?"ogg":"mp3"; }
 
 /* ---------- estado ---------- */
-const S = { drafts:[], takes:[], catalog:[], cur:null, tab:"escritor", cfg:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
+const S = { drafts:[], takes:[], catalog:[], musicas:[], musQ:"", musEstilo:"", musSelo:"", musSort:"recentes", musShowArch:false, cur:null, tab:"escritor", cfg:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
 const curDraft = () => S.drafts.find(d=>d.id===S.cur);
 const draftTakes = () => S.takes.filter(t=>t.projectId===S.cur).sort((a,b)=>a.number-b.number);
 function newDraft(extra){
@@ -489,7 +511,8 @@ $("#cfgBtn").addEventListener("click",()=>{ S.cfg=!S.cfg; render(); window.scrol
 /* ---------- abas ---------- */
 const TABS = [
   ["escritor","Escritor",'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
-  ["musico","Músico",'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
+  ["musico","Criar",'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
+  ["musicas","Músicas",'<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'],
   ["takes","Takes",'<path d="M3 6h18M3 12h18M3 18h12"/>'],
   ["lapidador","Lapidador",'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'],
   ["catalogo","Catálogo",'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'],
@@ -516,8 +539,8 @@ function render(){
   renderTabs(); renderProjSel();
   const room=$("#room"); room.textContent="";
   if(S.cfg) room.append(h("div",{class:"wrap",style:"margin-bottom:16px"},cfgPanel()));
-  if(!curDraft()){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
-  ({escritor:roomEscritor,musico:roomMusico,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro})[S.tab](room);
+  if(!curDraft() && S.tab!=="musicas"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
+  ({escritor:roomEscritor,musico:roomMusico,musicas:roomMusicas,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro})[S.tab](room);
   paintMics();
 }
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
@@ -579,7 +602,7 @@ ${d.lyrics}`);
       d.lyrics=String(r.lyrics||d.lyrics).trim();
     }
     await dbPut("drafts",d); render();
-    const s=document.getElementById("ai-status"); if(s){ s.className="status ok"; s.textContent= kind==="compose"?"Pronto. Revise abaixo e siga para a sala Músico.":"Letra lapidada. A versão anterior foi substituída."; }
+    const s=document.getElementById("ai-status"); if(s){ s.className="status ok"; s.textContent= kind==="compose"?"Pronto. Revise abaixo e siga para a sala Criar.":"Letra lapidada. A versão anterior foi substituída."; }
   }catch(e){
     btns.forEach(b=>b.disabled=false);
     statusEl.className="status err";
@@ -638,44 +661,318 @@ function deleteProjectControl(){
   box.append(b); return box;
 }
 
-/* ---------- SALA MÚSICO ---------- */
+/* ---------- estilo final ---------- */
 function finalStyle(d){
   const vocal = d.instrumental ? VOCALS.instrumental_apenas[1] : (VOCALS[d.vocalType]?.[1]||"");
   return [d.stylePrompt, vocal, d.bpm?d.bpm+" BPM":"", d.musicalKey||""].filter(Boolean).join(", ").slice(0,500);
 }
+/* ---------- SALA CRIAR (gerar música dentro do app) ---------- */
+// Motores: Suno pela Kie.ai (pago, com a chave do Carlos) · Kaggle (grátis, modelo aberto ACE-Step) · Manual (copiar e colar).
+// A chave da Kie fica só neste aparelho (localStorage). Nunca vai no código do site.
+const KIE="https://api.kie.ai/api/v1/jobs";
+const kieKey = () => lsGet("alv.kieKey").trim();
+const JOBS_LS="alv.jobs";
+function loadJobs(){ try{ return JSON.parse(lsGet(JOBS_LS)||"[]"); }catch{ return []; } }
+function saveJobs(){ lsSet(JOBS_LS, JSON.stringify(S.jobs.slice(-40))); }
+S.jobs = loadJobs();
+const CR = { engine: lsGet("alv.engine")||"kie", mode: lsGet("alv.mode")||"simples", model: lsGet("alv.model")||"V6", gender: lsGet("alv.gender")||"" };
+const KAGGLE_CELL = `# Estúdio Alvathom Music · gerador GRÁTIS (ACE-Step) no Kaggle
+# Antes de rodar: Settings > Accelerator = GPU T4 x2 · Internet = On
+# SEGURANÇA: o link é PÚBLICO. NUNCA compartilhe o link, a senha nem print desta tela.
+# Quem tiver o link pode usar a SUA cota do Kaggle. Ao terminar, desligue a sessão
+# (Stop session / Power) para fechar o link e não gastar a cota.
+import os, re, secrets, time, subprocess, urllib.error, urllib.request
+print("1/3 Instalando o gerador (uns 5 minutos)...")
+os.system("pip -q install git+https://github.com/ace-step/ACE-Step.git")
+os.system("wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /kaggle/working/cf && chmod +x /kaggle/working/cf")
+print("2/3 Ligando o gerador (na 1a vez baixa o modelo, pode levar 10 a 20 minutos)...")
+# Senha nova a cada sessão, se esta versão do ACE-Step aceitar login.
+ajuda = subprocess.run(["acestep","--help"], capture_output=True, text=True).stdout
+usuario, senha = "alvathom", secrets.token_urlsafe(12)
+comando = ["acestep","--port","7865","--bf16","false","--cpu_offload","true"]
+if "--auth-password" in ajuda:
+    comando += ["--auth-username", usuario, "--auth-password", senha]
+else:
+    senha = ""
+with open("/kaggle/working/ace.log","w") as log:
+    subprocess.Popen(comando, stdout=log, stderr=subprocess.STDOUT)
+for i in range(240):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:7865", timeout=5); break
+    except urllib.error.HTTPError as e:
+        if e.code in (401,403): break  # respondeu pedindo login = está no ar
+        time.sleep(10)
+    except Exception:
+        time.sleep(10)
+subprocess.Popen("/kaggle/working/cf tunnel --url http://127.0.0.1:7865 > /kaggle/working/cf.log 2>&1", shell=True)
+link = None
+for i in range(90):
+    time.sleep(2)
+    m = re.search(r"https://[a-z0-9-]+\\.trycloudflare\\.com", open("/kaggle/working/cf.log").read())
+    if m: link = m.group(0); break
+if link:
+    print("3/3 PRONTO! Copie este link e cole no app:", link)
+    if senha: print("Login do gerador -> usuário:", usuario, "| senha:", senha)
+    else: print("AVISO: esta versão não aceitou senha. Não compartilhe o link com ninguém.")
+    print("NUNCA compartilhe link/senha/print. Ao terminar, desligue a sessão no Kaggle.")
+else:
+    print("Não saiu o link. Veja /kaggle/working/ace.log")`;
+
+function kieErr(code,msg){
+  return code===401 ? "A Kie.ai recusou a chave. Confira se copiou a chave inteira." :
+    code===402 ? "Sem créditos na Kie.ai. Recarregue em kie.ai e tente de novo." :
+    code===429 ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." :
+    code===430 ? "A Kie.ai está ocupada agora. Tente de novo em alguns minutos." :
+    code===455 ? "A Kie.ai está em manutenção. Tente mais tarde." :
+    code===422 || code===400 ? "A Kie.ai não aceitou o pedido: "+(msg||"confira título, estilo e letra.") :
+    "A Kie.ai respondeu com erro"+(code?" "+code:"")+(msg?": "+msg:".");
+}
+async function kieFetch(path, opts){
+  let r; try{ r=await fetch(KIE+path,Object.assign({headers:{"Authorization":"Bearer "+kieKey(),"Content-Type":"application/json"}},opts)); }
+  catch{ throw Object.assign(new Error("Sem conexão com a Kie.ai. Confira a internet. Se continuar, a Kie pode não aceitar pedidos direto do navegador; use o modo Manual."),{code:"network"}); }
+  let j=null; try{ j=await r.json(); }catch{}
+  const code = j?.code ?? r.status;
+  if(!r.ok || (code && code!==200)) throw Object.assign(new Error(kieErr(code,j?.msg)),{code});
+  return j?.data||{};
+}
+function buildKieInput(d){
+  const instr=!!d.instrumental;
+  const inp={ model:CR.model, instrumental:instr };
+  const genreStyle=[d.genreSpace, d.stylePrompt].filter(Boolean).join(", ");
+  if(CR.mode==="simples"){
+    inp.custom_mode=false;
+    inp.prompt=(d.idea||d.title||"Uma música brasileira").slice(0,3000);
+    inp.style=(genreStyle||d.genreSpace||"Brazilian music").slice(0,1000);
+  } else {
+    inp.custom_mode=true;
+    inp.title=(d.title||"Faixa Alvathom").slice(0,80);
+    inp.style=finalStyle(d).slice(0,1000)||d.genreSpace;
+    if(!instr && d.lyrics) inp.lyrics=d.lyrics.slice(0,5000);
+  }
+  // vocal_gender só existe no modo Personalizado; no Simples a Kie pode recusar.
+  if(CR.mode!=="simples" && CR.gender && !instr) inp.vocal_gender=CR.gender;
+  if(CR.mode!=="simples" && d.negativeTags) inp.negative_tags=d.negativeTags;
+  return inp;
+}
+let creatingSong=false;
+const songBusy = () => creatingSong || S.jobs.some(j=>!["success","fail","timeout"].includes(j.state));
+function syncCreateBtn(){
+  const b=document.getElementById("create-song-btn"); if(!b) return;
+  const busy=songBusy();
+  b.disabled=busy;
+  b.textContent=busy ? "⏳ Criando… aguarde terminar" : "✦ Criar música";
+}
+async function createSong(statusEl, btn){
+  const d=curDraft();
+  if(songBusy()){ statusEl.className="status err"; statusEl.textContent="Já tem uma música sendo criada. Espere ela terminar para não pagar duas vezes."; syncCreateBtn(); return; }
+  if(!kieKey()){ statusEl.className="status err"; statusEl.textContent="Cole a chave da Kie.ai primeiro (logo acima)."; return; }
+  if(CR.mode==="simples" && !(d.idea||"").trim()){ statusEl.className="status err"; statusEl.textContent="Descreva a música no campo acima."; return; }
+  if(CR.mode!=="simples" && !d.instrumental && !(d.lyrics||"").trim()){ statusEl.className="status err"; statusEl.textContent="Falta a letra. Escreva, cole ou toque em \"Escrever letra com IA\"."; return; }
+  const modo=CR.mode==="simples" ? "Simples" : "Personalizado";
+  const ok=confirm("Criar música PAGA na Kie.ai?\n\nModelo: "+CR.model+" · Modo: "+modo+"\nGera 2 versões e desconta créditos da sua conta Kie.ai.\nConfira o preço atual em kie.ai antes de confirmar.\n\nToque OK só se quer pagar este pedido.");
+  if(!ok){ statusEl.className="status"; statusEl.textContent="Cancelado. Nenhum crédito foi usado."; return; }
+  creatingSong=true; btn.disabled=true; btn.textContent="⏳ Enviando…"; statusEl.className="status"; statusEl.textContent="Enviando para o Suno…";
+  try{
+    const body={ model:"ai-music-api/generate", input:buildKieInput(d) };
+    let data;
+    try{ data=await kieFetch("/createTask",{method:"POST",body:JSON.stringify(body)}); }
+    catch(e){ if(/callback/i.test(e.message)){ body.callBackUrl=location.origin+location.pathname; data=await kieFetch("/createTask",{method:"POST",body:JSON.stringify(body)}); } else throw e; }
+    const taskId=data.taskId||data.task_id;
+    if(!taskId) throw new Error("A Kie.ai não devolveu o número do pedido. Tente de novo.");
+    const job={ id:taskId, projectId:d.id, title:(d.title||"Faixa Alvathom"), mode:CR.mode, model:CR.model, state:"waiting", createdAt:now(), audios:[], images:[], imported:false };
+    S.jobs.push(job); saveJobs();
+    statusEl.className="status ok"; statusEl.textContent="Pedido enviado. A música fica pronta em 1 a 4 minutos. Pode continuar usando o app.";
+    pollJob(job);
+    renderJobs();
+  }catch(e){ statusEl.className="status err"; statusEl.textContent=e.message||"Erro ao enviar."; }
+  finally{ creatingSong=false; syncCreateBtn(); }
+}
+function collectUrls(x, out){
+  if(typeof x==="string"){ if(/^https?:\/\//.test(x)) out.push(x); else if(/^\s*[\[{]/.test(x)){ try{ collectUrls(JSON.parse(x),out); }catch{} } }
+  else if(Array.isArray(x)) x.forEach(v=>collectUrls(v,out));
+  else if(x && typeof x==="object") for(const k in x){ if(/stream/i.test(k)) continue; collectUrls(x[k],out); }
+  return out;
+}
+const polling=new Set();
+async function pollJob(job){
+  if(polling.has(job.id)) return; polling.add(job.id);
+  const started=Date.now();
+  try{
+    while(Date.now()-started < 15*60*1000){
+      await new Promise(r=>setTimeout(r,8000));
+      let data; try{ data=await kieFetch("/recordInfo?taskId="+encodeURIComponent(job.id)); }catch(e){ if(e.code===401) { job.state="fail"; job.err=e.message; break; } continue; }
+      job.state=data.state||job.state; job.progress=data.progress;
+      if(job.state==="success"){
+        const urls=[...new Set(collectUrls(data.resultJson,[]))];
+        job.images=urls.filter(u=>/\.(jpe?g|png|webp)(\?|$)/i.test(u));
+        job.audios=urls.filter(u=>!job.images.includes(u) && !/\.(mp4|mov|webm)(\?|$)/i.test(u));
+        break;
+      }
+      if(job.state==="fail"){ job.err=kieFailText(data.failCode,data.failMsg); break; }
+      saveJobs(); renderJobs();
+    }
+    if(job.state!=="success" && job.state!=="fail"){ job.state="timeout"; }
+    saveJobs();
+    if(job.state==="success"){ toast("🎵 Música pronta: "+job.title); await importJob(job); }
+    else if(job.state==="fail") toast("A geração falhou: "+job.title);
+  } finally { polling.delete(job.id); renderJobs(); syncCreateBtn(); }
+}
+function kieFailText(code,msg){
+  if(/sensitive|copyright|artist|lyrics/i.test(msg||"")) return "O Suno recusou a letra ou o estilo (nome de artista, palavra sensível ou trecho com direito autoral). Ajuste e tente de novo.";
+  return "Falhou"+(code?" ("+code+")":"")+(msg?": "+msg:". Tente de novo.");
+}
+async function importJob(job){
+  if(job.imported || !job.audios.length) return;
+  const prev=S.cur; let ok=0;
+  for(let i=0;i<job.audios.length;i++){
+    try{
+      const r=await fetch(job.audios[i]); if(!r.ok) throw 0;
+      const b=await r.blob(); const ext=/wav/.test(b.type)?"wav":"mp3";
+      S.cur=job.projectId;
+      ok+=await importTakes([new File([b],job.title+" v"+(i+1)+"."+ext,{type:b.type||"audio/mpeg"})],{source:"Suno "+job.model+" · Kie.ai",remoteUrl:job.audios[i]});
+    }catch{}
+  }
+  S.cur=prev;
+  if(ok){ job.imported=true; saveJobs(); toast(ok+" versão(ões) salva(s) em Takes"); }
+  else { job.needManual=true; saveJobs(); }
+  if(S.tab==="musico"||S.tab==="takes") render();
+}
+function renderJobs(){
+  const box=document.getElementById("jobs"); if(!box) return;
+  box.textContent="";
+  const list=S.jobs.filter(j=>j.projectId===S.cur).slice().reverse();
+  if(!list.length){ box.append(h("p",{class:"small muted",text:"Suas criações aparecem aqui."})); return; }
+  for(const j of list){
+    const busy=!["success","fail","timeout"].includes(j.state);
+    const label= busy ? "⏳ Criando… "+({waiting:"na fila",queuing:"na fila",generating:"gerando"}[j.state]||"") : j.state==="success" ? "✓ Pronta" : j.state==="timeout" ? "Demorou demais" : "✗ Falhou";
+    const card=h("article",{class:"take"},
+      h("div",{class:"take-title"},h("strong",{text:j.title}),h("span",{class:"chip"+(j.state==="success"?" ok":j.state==="fail"?" bad":""),text:label}),h("span",{class:"small muted",text:new Date(j.createdAt).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+j.model})));
+    if(j.err) card.append(h("p",{class:"small",style:"color:var(--bad)",text:j.err}));
+    if(j.state==="success"){
+      j.audios.forEach((u,i)=>card.append(h("div",{class:"row",style:"flex-direction:column;align-items:stretch"},
+        h("span",{class:"small muted",text:"Versão "+(i+1)}), h("audio",{controls:true,preload:"none",src:u}),
+        h("div",{class:"row"}, h("a",{href:u,target:"_blank",rel:"noopener",download:"",class:"small"},"⤓ Baixar")))));
+      if(j.imported) card.append(h("p",{class:"small",style:"color:var(--ok)",text:"Já está em Takes para comparar, lapidar e catalogar."}));
+      else card.append(h("div",{class:"row"},
+        h("button",{type:"button",class:"primary",onclick:async()=>{ await importJob(j); if(!j.imported) toast("Não deu para puxar direto. Toque em Baixar e depois Importar take."); }},"→ Salvar em Takes"),
+        j.needManual?h("span",{class:"small muted",text:"Se não funcionar: Baixar → Takes → Importar take. Os links valem 14 dias."}):null));
+    }
+    const del=h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ S.jobs=S.jobs.filter(x=>x.id!==j.id); saveJobs(); renderJobs(); }},"Tirar da lista");
+    if(!busy) card.append(h("div",{class:"row"},del));
+    box.append(card);
+  }
+}
+function seg(options, cur, onpick){
+  return h("div",{class:"seg",role:"tablist"}, options.map(([v,l])=>h("button",{type:"button",role:"tab","aria-selected":String(cur===v),onclick:()=>onpick(v)},l)));
+}
 function roomMusico(root){
   const d=curDraft();
-  const styleBox=h("div",{class:"copybox mono",id:"styleBox",text:finalStyle(d)||"(gere o prompt de estilo na sala Escritor)"});
+  const setCR=(k,ls)=>v=>{ CR[k]=v; lsSet(ls,v); render(); };
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},
+    head("Sala 2 · Criar","Criar música","Descreva a ideia ou use a sua letra e toque em Criar música. Cada pedido gera 2 versões, que vão direto para Takes."),
+    seg([["kie","Suno (Kie.ai)"],["kaggle","Grátis (Kaggle)"],["manual","Manual"]],CR.engine,setCR("engine","alv.engine")));
+  root.append(wrap);
+  if(CR.engine==="kie") kieRoom(wrap,d,setCR);
+  else if(CR.engine==="kaggle") kaggleRoom(wrap,d);
+  else manualRoom(wrap,d);
+}
+function kieRoom(wrap,d,setCR){
+  if(!kieKey()){
+    const inp=h("input",{type:"password",id:"kieKey",autocomplete:"off",placeholder:"Cole aqui a chave da Kie.ai"});
+    const st=h("div",{class:"status"});
+    wrap.append(h("section",{class:"panel cfg"},
+      h("h3",{text:"Ligar o Suno (uma vez só)"}),
+      h("ol",{class:"steps small"},
+        h("li",null,"Entre em ",h("a",{href:"https://kie.ai/api-key",target:"_blank",rel:"noopener"},"kie.ai/api-key")," com sua conta (Google serve)."),
+        h("li",{text:"Coloque créditos (a Kie cobra por música gerada; veja o preço no site antes)."}),
+        h("li",{text:"Copie a chave (API Key), cole abaixo e toque em Salvar."})),
+      h("label",{class:"f",for:"kieKey"},"Chave da Kie.ai",inp),
+      h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>{ const v=inp.value.trim(); if(v.length<16||/\s/.test(v)){ st.className="status err"; st.textContent="A chave parece incompleta. Volte ao site e use o botão de copiar."; return; } if(lsSet("alv.kieKey",v)){ toast("Chave da Kie.ai salva neste aparelho"); render(); } else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; } }},"Salvar chave")), st,
+      h("p",{class:"small muted",text:"A chave fica só neste celular. Não vai para o site nem para o GitHub."})));
+    return;
+  }
+  const st=h("div",{class:"status",id:"create-status"});
+  const go_=h("button",{class:"primary",type:"button",id:"create-song-btn",style:"width:100%;justify-content:center;min-height:52px;font-size:16px"},"✦ Criar música");
+  go_.onclick=()=>createSong(st,go_);
+  const inst=h("input",{type:"checkbox",id:"f-instr",checked:!!d.instrumental,onchange:e=>{d.instrumental=e.target.checked; saveDraftSoon(); render();}});
+  const panel=h("section",{class:"panel"},
+    seg([["simples","Simples"],["custom","Personalizado"]],CR.mode,setCR("mode","alv.mode")));
+  if(CR.mode==="simples"){
+    panel.append(
+      areaWithMic("Descreva sua música","idea",{rows:4,ph:"Ex.: samba rock alegre sobre o baile de sábado em Osasco, voz masculina, refrão pra cantar junto"}),
+      field("Estilo","genreSpace","select",{options:GENRES}),
+      h("p",{class:"small muted",text:"No modo Simples o Suno escreve a letra sozinho. Para pedir voz masculina ou feminina aqui, escreva na descrição (ex.: \"voz masculina\"). O botão de voz só existe no Personalizado."}));
+  } else {
+    const aiSt=h("div",{class:"status",id:"ai-status"});
+    const bAI=h("button",{type:"button"},"✦ Escrever letra com IA");
+    bAI.onclick=()=>runAI("compose",aiSt,[bAI]);
+    panel.append(
+      field("Título","title","text",{ph:"Nome da música",after:renderProjSel}),
+      field("Estilo (Style of Music)","stylePrompt","textarea",{rows:3,ph:"samba rock, swinging guitar, cuíca, tamborim, horns, 96 BPM"}),
+      d.instrumental ? h("p",{class:"small muted",text:"Modo instrumental: sem letra."}) :
+        areaWithMic("Letra","lyrics",{cls:"lyrics",rows:10,ph:"[Verse]\n…\n[Chorus]\n…"}),
+      h("div",{class:"row"},bAI, hasAI()?null:h("span",{class:"small muted",text:"(precisa da IA ligada em ⚙)"})), aiSt,
+      field("Evitar (opcional)","negativeTags","text",{ph:"Ex.: heavy metal, autotune"}));
+  }
+  panel.append(
+    h("label",{class:"row small",for:"f-instr",style:"font-weight:600"},inst,"Só instrumental (sem voz)"),
+    (d.instrumental||CR.mode==="simples")?null:h("div",{class:"f"},h("span",{class:"small",style:"font-weight:600;color:var(--muted)",text:"Voz (só no Personalizado)"}),
+      seg([["","Automática"],["m","Masculina"],["f","Feminina"]],CR.gender,setCR("gender","alv.gender"))),
+    h("details",null,h("summary",{text:"Modelo do Suno: "+CR.model}),
+      seg([["V6","V6 (melhor)"],["V6_MINI","V6 Mini (mais barato)"],["V6_WILD","V6 Wild (ousado)"]],CR.model,setCR("model","alv.model"))),
+    h("p",{class:"small muted",text:"Pedido pago: ao tocar, o app pede confirmação antes de descontar créditos. Enquanto uma música cria, o botão fica travado para não duplicar o gasto."}),
+    go_, st);
+  wrap.append(panel,
+    h("section",{class:"panel"},h("h3",{text:"Suas criações"}),h("div",{id:"jobs",style:"display:flex;flex-direction:column;gap:10px"})),
+    h("p",{class:"small muted"},"Chave da Kie.ai ligada ✓ · ",h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ lsSet("alv.kieKey",""); toast("Chave da Kie.ai apagada"); render(); }},"Trocar chave")));
+  setTimeout(()=>{ renderJobs(); syncCreateBtn(); },0);
+}
+function kaggleRoom(wrap,d){
+  const link=lsGet("alv.kaggleUrl");
+  const inp=h("input",{type:"url",id:"kgUrl",placeholder:"https://….trycloudflare.com",value:link});
+  const file=h("input",{type:"file",accept:"audio/*,.mp3,.wav,.m4a",multiple:true,hidden:true,onchange:async e=>{ const n=await importTakes([...e.target.files],{source:"ACE-Step · Kaggle"}); e.target.value=""; if(n){ toast("Importado"); go("takes"); } }});
+  wrap.append(
+    h("section",{class:"panel"},
+      h("h3",{text:"Gerador grátis no Kaggle (versão de teste)"}),
+      h("p",{class:"small muted",text:"Usa a placa de vídeo grátis do Kaggle (cerca de 30 horas por semana) com o modelo aberto ACE-Step, que canta em português. Não tem custo, mas a qualidade é menor que a do Suno e precisa ligar o Kaggle a cada sessão."}),
+      h("p",{class:"small",style:"color:var(--bad);font-weight:700",text:"⚠️ O link do gerador é público: NUNCA compartilhe o link, a senha nem print da tela do Kaggle. Quem tiver o link usa a sua cota. Ao terminar, desligue a sessão no Kaggle (Stop session) para fechar o link."}),
+      h("ol",{class:"steps small"},
+        h("li",null,"Entre em ",h("a",{href:"https://www.kaggle.com/code",target:"_blank",rel:"noopener"},"kaggle.com/code")," e toque em New Notebook (a conta precisa estar verificada com o telefone)."),
+        h("li",{text:"Em Settings: Accelerator = GPU T4 x2 e Internet = On."}),
+        h("li",{text:"Toque em Copiar código abaixo, cole na célula do Kaggle e toque em ▶ Run."}),
+        h("li",{text:"Espere aparecer \"PRONTO!\", o link trycloudflare.com e o login (usuário alvathom + senha nova da sessão). Não compartilhe nenhum dos dois."}),
+        h("li",{text:"Cole o link aqui e toque em Abrir gerador. Se pedir login, use o usuário e a senha mostrados no Kaggle. Lá: escreva as Tags (estilo) e a Letra, e toque em Generate."}),
+        h("li",{text:"Baixe o áudio e toque em Importar take. Ao terminar, desligue a sessão no Kaggle (Stop session) para fechar o link e não gastar a cota."})),
+      h("div",{class:"row"},h("button",{type:"button",onclick:()=>copy(KAGGLE_CELL)},"⧉ Copiar código do Kaggle"),
+        h("button",{type:"button",class:"icon ghost",onclick:()=>copy(finalStyle(d))},"Copiar estilo"),
+        h("button",{type:"button",class:"icon ghost",onclick:()=>copy(d.lyrics||"")},"Copiar letra"))),
+    h("section",{class:"panel"},
+      h("label",{class:"f",for:"kgUrl"},"Link do gerador (muda a cada sessão)",inp),
+      h("div",{class:"row"},
+        h("button",{type:"button",class:"primary",onclick:()=>{ const v=inp.value.trim(); if(!/^https:\/\//.test(v)){ toast("Cole o link que começa com https://"); return; } lsSet("alv.kaggleUrl",v); window.open(v,"_blank","noopener"); }},"▶ Abrir gerador"),
+        file,h("button",{type:"button",onclick:()=>file.click()},"⤓ Importar take"))));
+}
+function manualRoom(wrap,d){
+  const styleBox=h("div",{class:"copybox mono",text:finalStyle(d)||"(gere o prompt de estilo na sala Escritor)"});
   const lyrBox=h("div",{class:"copybox",text:d.instrumental?"(modo instrumental, sem letra)":(d.lyrics||"(sem letra ainda)")});
-  const updateBoxes=()=>{ styleBox.textContent=finalStyle(d); lyrBox.textContent=d.instrumental?"(modo instrumental, sem letra)":(d.lyrics||"(sem letra ainda)"); };
-  const inst=h("input",{type:"checkbox",id:"f-instr",checked:!!d.instrumental,onchange:e=>{d.instrumental=e.target.checked; saveDraftSoon(); updateBoxes();}});
-  const file=h("input",{type:"file",accept:"audio/*,.mp3,.wav,.m4a",multiple:true,id:"takeFile",hidden:true,onchange:async e=>{ const n=await importTakes([...e.target.files]); e.target.value=""; if(n){ toast(n===1?"Take importado":n+" takes importados"); go("takes"); } }});
-  root.append(h("div",{class:"wrap",style:"gap:16px"},
-    head("Sala 2 · Músico","Pacote pronto para o Suno V6","Monte o pedido aqui e cole no Suno ou na Kie AI. Depois traga o áudio de volta: cada arquivo vira um take numerado."),
+  const file=h("input",{type:"file",accept:"audio/*,.mp3,.wav,.m4a",multiple:true,hidden:true,onchange:async e=>{ const n=await importTakes([...e.target.files]); e.target.value=""; if(n){ toast(n===1?"Take importado":n+" takes importados"); go("takes"); } }});
+  wrap.append(
     h("section",{class:"panel"},
-      h("div",{class:"grid"},
-        field("Vocal","vocalType","select",{options:Object.entries(VOCALS).map(([k,v])=>[k,v[0]]),after:updateBoxes}),
-        field("BPM","bpm","number",{after:updateBoxes}),
-        field("Tom","musicalKey","select",{options:KEYS.includes(d.musicalKey)?KEYS:[d.musicalKey,...KEYS],after:updateBoxes})),
-      h("label",{class:"row small",for:"f-instr",style:"font-weight:600"},inst,"Só instrumental (sem letra)")),
-    h("section",{class:"panel"},
+      h("p",{class:"small muted",text:"Para usar no site do Suno, do MuvFlow ou de outro gerador: copie cada parte e cole lá."}),
       h("div",{class:"labelbar"},h("h3",{text:"Título"}),h("button",{type:"button",class:"icon",onclick:()=>copy((d.title||"Faixa Alvathom").slice(0,80))},"Copiar")),
       h("div",{class:"copybox",text:(d.title||"Faixa Alvathom").slice(0,80)}),
       h("div",{class:"labelbar"},h("h3",{text:"Estilo (Style of Music)"}),h("button",{type:"button",class:"icon",onclick:()=>copy(finalStyle(d))},"Copiar")),
       styleBox,
-      h("div",{class:"labelbar"},h("h3",{text:"Letra (Lyrics)"}),h("button",{type:"button",class:"icon",onclick:()=>copy(d.instrumental?"":(d.lyrics||"").slice(0,3000))},"Copiar")),
-      lyrBox,
-      h("p",{class:"small muted",text:"No Suno: modo Custom, modelo v6 (ou o mais novo), cole o título, o estilo e a letra. Na Kie AI os mesmos campos se chamam title, style e prompt."})),
+      h("div",{class:"labelbar"},h("h3",{text:"Letra (Lyrics)"}),h("button",{type:"button",class:"icon",onclick:()=>copy(d.instrumental?"":(d.lyrics||"").slice(0,5000))},"Copiar")),
+      lyrBox),
     h("section",{class:"panel"},
-      h("h3",{text:"Trazer o take gerado"}),
-      h("ol",{class:"steps small"},
-        h("li",{text:"Baixe o MP3 ou WAV que o Suno gerou para o celular."}),
-        h("li",{text:"Toque em Importar take e escolha o arquivo. Pode escolher vários de uma vez."}),
-        h("li",{text:"Compare na sala Takes, lapide e mande para o Catálogo."})),
+      h("h3",{text:"Trazer o áudio gerado"}),
       h("div",{class:"row"},file,h("button",{class:"primary",type:"button",onclick:()=>file.click()},"⤓ Importar take"),
-        h("span",{class:"chip",text:draftTakes().length+" takes neste projeto"})))
-  ));
+        h("span",{class:"chip",text:draftTakes().length+" takes neste projeto"}))));
 }
+// Ao abrir o app, continua acompanhando pedidos que ainda estavam sendo criados.
+setTimeout(()=>{ for(const j of S.jobs) if(!["success","fail","timeout"].includes(j.state) && Date.now()-Date.parse(j.createdAt)<20*60*1000 && kieKey()) pollJob(j); else if(!["success","fail","timeout"].includes(j.state)) { j.state="timeout"; } saveJobs(); },1500);
+
 async function importTakes(files, extra){
   let n=0; let num=Math.max(0,...draftTakes().map(t=>t.number));
   for(const f of files){
@@ -701,7 +998,7 @@ async function removeTake(t){
     if(rest.length){ rest[0].main=true; await dbPut("takes",rest[0]); toast("Take #"+rest[0].number+" agora é o principal"); }
   }
 }
-function stopAll(){ document.querySelectorAll("audio").forEach(a=>a.pause()); stopPreview(); if("speechSynthesis" in window) speechSynthesis.cancel(); }
+function stopAll(){ document.querySelectorAll("audio").forEach(a=>{ if(a.id!=="alvAudio") a.pause(); }); stopPreview(); if("speechSynthesis" in window) speechSynthesis.cancel(); }
 const ab={a:null,b:null,live:"a"};
 function roomTakes(root){
   const list=draftTakes();
@@ -709,7 +1006,7 @@ function roomTakes(root){
   const wrap=h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 3 · Takes","Compare e escolha o take principal","Cada geração vira Take #1, #2… Marque favoritos, dê nota e compare dois lado a lado no mesmo ponto da música."),
     h("div",{class:"row"},file,h("button",{type:"button",onclick:()=>file.click()},"⤓ Importar take")));
-  if(!list.length){ wrap.append(h("div",{class:"empty",text:"Nenhum take ainda. Gere na sala Músico e importe o áudio aqui."})); root.append(wrap); return; }
+  if(!list.length){ wrap.append(h("div",{class:"empty",text:"Nenhum take ainda. Crie na sala Criar ou importe o áudio aqui."})); root.append(wrap); return; }
 
   if(list.length>=2){
     if(!list.find(t=>t.id===ab.a)) ab.a=list[0].id;
@@ -897,7 +1194,8 @@ async function exportBackup(withAudio){
     const stamp=new Date().toLocaleDateString("sv-SE");
     const takes=S.takes.map(({blob,...rest})=>withAudio?{...rest,audioFile:"audios/"+rest.id+"."+audioExt(rest)}:rest);
     const catalog=S.catalog.map(({coverBlob,...rest})=>withAudio&&coverBlob?{...rest,coverFile:"capas/"+rest.id+".img",coverType:coverBlob.type||"image/jpeg"}:rest);
-    const data={app:"Estúdio Alvathom Music",version:2,exportedAt:now(),drafts:S.drafts,takes,catalog};
+    const musicas=S.musicas.map(({blob,capaBlob,...rest})=>withAudio?{...rest,audioFile:blob?"musicas/"+rest.code+"-V"+rest.version+"."+(MUS_EXT.exec(rest.fileName||"")?.[1]||"mp3"):null,capaFile:capaBlob?"capas-musicas/"+rest.id+".img":null,capaType:capaBlob?.type||null}:rest);
+    const data={app:"Estúdio Alvathom Music",version:3,exportedAt:now(),drafts:S.drafts,takes,catalog,musicas};
     let ok;
     if(!withAudio){
       ok=await saveFile(`alvathom-backup-${stamp}.json`,JSON.stringify(data,null,1));
@@ -906,6 +1204,8 @@ async function exportBackup(withAudio){
       const entries=[{name:"backup.json",blob:new Blob([JSON.stringify(data,null,1)],{type:"application/json"})}];
       for(const t of S.takes) if(t.blob) entries.push({name:"audios/"+t.id+"."+audioExt(t),blob:t.blob});
       for(const c of S.catalog) if(c.coverBlob) entries.push({name:"capas/"+c.id+".img",blob:c.coverBlob});
+      for(const m of S.musicas){ if(m.blob) entries.push({name:"musicas/"+m.code+"-V"+m.version+"."+(MUS_EXT.exec(m.fileName||"")?.[1]||"mp3"),blob:m.blob});
+        if(m.capaBlob) entries.push({name:"capas-musicas/"+m.id+".img",blob:m.capaBlob}); }
       ok=await saveFile(`alvathom-backup-${stamp}-com-audios.zip`,await makeZip(entries));
     }
     if(ok){ lsSet("alv.lastBackup",now()); if(S.tab==="catalogo") render(); }
@@ -934,6 +1234,14 @@ async function importBackup(file){
       const {coverFile,coverType,...rest}=c; const local=S.catalog.find(x=>x.id===c.id);
       const coverBlob = coverFile&&files?.get(coverFile) ? new Blob([files.get(coverFile)],{type:coverType||"image/jpeg"}) : (local?.coverBlob||null);
       await dbPut("catalog",coverBlob?{...rest,coverBlob}:rest);
+    }
+    for(const m of data.musicas||[]){
+      const {audioFile,capaFile,capaType,...rest}=m; const local=S.musicas.find(x=>x.id===m.id);
+      const blob = audioFile&&files?.get(audioFile) ? new Blob([files.get(audioFile)],{type:m.type||"audio/mpeg"}) : (local?.blob||null);
+      const capaBlob = capaFile&&files?.get(capaFile) ? new Blob([files.get(capaFile)],{type:capaType||"image/jpeg"}) : (local?.capaBlob||null);
+      await dbPut("musicas",{...rest,blob,capaBlob});
+      const mm=/^ALV-(\d{4})-(\d{4})$/.exec(m.code||"");
+      if(mm){ const k="alv.nextAlv."+mm[1]; lsSet(k,String(Math.max(Number(lsGet(k))||0,Number(mm[2])+1))); }
     }
     freeAllUrls(); S.lap.takeId=null; S.lap.buffer=null;
     await loadAll(); render(); toast("Backup restaurado");
@@ -989,7 +1297,7 @@ function roomCatalogo(root){
       h("span",{class:"chip",text: days===null?"Nenhum backup feito ainda": days===0?"Último backup: hoje":"Último backup: há "+days+" dia"+(days>1?"s":"")})),
     S.persisted ? null : h("p",{class:"small muted",text:"Para o Android não apagar o estúdio quando faltar espaço, instale o app na tela inicial (⚙ lá em cima). Até lá, o backup é sua garantia."}),
     h("p",{class:"small muted",text:"\"Backup com áudios\" gera um arquivo .zip com dados, takes e capas originais."}),
-    h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(false)},"⤓ Backup dos dados"),h("button",{type:"button",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup")),
+    h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),h("button",{type:"button",onclick:()=>{ if(confirm("Backup SEM áudios guarda só textos e fichas. As músicas e takes NÃO vão nele. Continuar?")) exportBackup(false); }},"⤓ Só dados (sem áudios)"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup")),
     h("p",{class:"small muted",text:"Sobre o ISRC: o código BR-AVT é interno, para organizar. Para lançar nas plataformas, use o ISRC que sua distribuidora ou associação (UBC, Abramus etc.) emitir e troque no campo acima."})));
   root.append(wrap);
 }
@@ -1273,10 +1581,306 @@ async function makeDemoTake(){
   return encodeWav(await off.startRendering());
 }
 
+
+/* ---------- SALA MÚSICAS + PLAYER (Fase 1A, 13/12/2026) ----------
+   Acervo pessoal: subir MP3/WAV/M4A, código ALV automático, ficha,
+   player fixo offline. Nuvem (Drive) é a Fase 1B — selo "só local"
+   até lá. Banco antigo preservado: só tabela nova "musicas". */
+const ESTILOS=["Sertanejo","Samba Rock","Pagode Romântico","Arrocha","Brega Eletrônico","Louvor / Cristã","Rock","Hip Hop","Piseiro","Outro"];
+const MUS_STATUS=["Ideia","Em produção","Pronta","Lançada","Arquivada"];
+const LETRA_STATUS=["conferir","transcrita","oficial"];
+const MOTORES=["upload","MuvFlow","Suno","Kaggle","manual"];
+const musById=id=>S.musicas.find(m=>m.id===id);
+const musAtivas=()=>S.musicas.filter(m=>!m.archived);
+function fmtBytes(n){ if(!n) return "0 MB"; if(n<1048576) return Math.max(1,Math.round(n/1024))+" KB"; if(n<1073741824) return (n/1048576).toFixed(1).replace(".",",")+" MB"; return (n/1073741824).toFixed(2).replace(".",",")+" GB"; }
+function seloNuvem(m){
+  if(m.cloud==="nuvem") return ["☁️ na nuvem","ok"];
+  if(m.cloud==="enviando") return ["⏳ enviando",""];
+  return ["⚠️ só local","bad"];
+}
+function nextAlvCode(){
+  const ano=new Date().getFullYear(), chave="alv.nextAlv."+ano;
+  let n=Math.max(ano===2026?30:1, Number(lsGet(chave))||0);
+  for(const m of S.musicas){ const mm=new RegExp("^ALV-"+ano+"-(\\d{4})$").exec(m.code||""); if(mm) n=Math.max(n,Number(mm[1])+1); }
+  lsSet(chave,String(n+1)); // código nunca reutilizado, mesmo se arquivar
+  return "ALV-"+ano+"-"+String(n).padStart(4,"0");
+}
+async function sha256Hex(file){
+  try{ const buf=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+    return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+  catch{ return ""; }
+}
+function audioDuration(file){
+  return new Promise(res=>{ const u=URL.createObjectURL(file), a=new Audio();
+    a.preload="metadata"; a.onloadedmetadata=()=>{ URL.revokeObjectURL(u); res(isFinite(a.duration)?a.duration:0); };
+    a.onerror=()=>{ URL.revokeObjectURL(u); res(0); }; a.src=u; });
+}
+const MUS_EXT=/\.(mp3|wav|m4a|ogg)$/i;
+async function uploadMusicas(files, asVersionOf){
+  let ok=0;
+  for(const file of [...files]){
+    if(!MUS_EXT.test(file.name) && !/^audio\//.test(file.type||"")){ toast("“"+file.name+"” não é áudio (MP3, WAV ou M4A)."); continue; }
+    toast("Subindo "+file.name+"…");
+    const checksum=await sha256Hex(file);
+    let base=asVersionOf||null;
+    const dup=checksum ? S.musicas.find(m=>m.checksum===checksum) : null;
+    if(dup && !base){
+      if(confirm("Essa música já está no acervo ("+dup.code+" V"+dup.version+" — "+dup.title+").\n\nSubir como nova versão dela?")) base=dup;
+      else continue;
+    }
+    const code=base?base.code:nextAlvCode();
+    const version=base?Math.max(...S.musicas.filter(m=>m.code===code).map(m=>m.version||1))+1:1;
+    const rec={ id:uid(), code, version,
+      title:base?base.title:file.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim()||"Sem título",
+      estilo:base?base.estilo:"", status:"Em produção",
+      letra:base?base.letra:"", letraStatus:base?base.letraStatus:"conferir", lrc:base?base.lrc:"",
+      capaBlob:base?base.capaBlob||null:null, capaThumb:base?base.capaThumb||"":"",
+      motor:"upload", prompt:"", splits:"", isrc:"", ecad:"",
+      blob:file, type:file.type||"audio/mpeg", fileName:file.name, size:file.size,
+      duration:await audioDuration(file), checksum, cloud:"local", archived:false,
+      createdAt:now(), updatedAt:now() };
+    S.musicas.push(rec); await dbPut("musicas",rec); ok++;
+    toast("✓ "+rec.code+" V"+version+" — "+rec.title);
+  }
+  if(ok && S.tab==="musicas") render();
+  return ok;
+}
+let musSaveT; function saveMusSoon(m){ m.updatedAt=now(); clearTimeout(musSaveT); musSaveT=setTimeout(()=>dbPut("musicas",m),400); }
+
+/* ----- player fixo ----- */
+const P={ queue:[], idx:-1, repeat:lsGet("alv.pRepeat")||"off", shuffle:lsGet("alv.pShuffle")==="1",
+  speed:Number(lsGet("alv.pSpeed"))||1, url:null, lrcLines:[], lastSave:0 };
+const pAudio=new Audio(); pAudio.id="alvAudio"; pAudio.preload="auto";
+const pCur=()=>musById(P.queue[P.idx]);
+function parseLrc(txt){
+  const out=[];
+  for(const line of String(txt||"").split("\n")){
+    const tags=[...line.matchAll(/\[(\d+):(\d+(?:[.,]\d+)?)\]/g)];
+    const text=line.replace(/\[[^\]]+\]/g,"").trim();
+    for(const t of tags) out.push({t:Number(t[1])*60+Number(t[2].replace(",",".")),text});
+  }
+  return out.sort((a,b)=>a.t-b.t);
+}
+function savePlayerState(){
+  lsSet("alv.player",JSON.stringify({queue:P.queue,idx:P.idx,pos:pAudio.currentTime||0}));
+}
+function buildPlayerBar(){
+  if($("#playerBar")) return;
+  const bar=h("div",{id:"playerBar",hidden:true,role:"region","aria-label":"Player de músicas"},
+    h("div",{class:"p-main"},
+      h("div",{id:"pCover",class:"p-cover",text:"♪"}),
+      h("div",{class:"p-info"},h("b",{id:"pTitle",text:"—"}),h("span",{id:"pCode",class:"small muted"})),
+      h("button",{type:"button",class:"icon",id:"pPrev","aria-label":"Anterior",onclick:()=>pStep(-1)},"⏮"),
+      h("button",{type:"button",class:"primary p-play",id:"pPlay","aria-label":"Tocar ou pausar",onclick:()=>{ pAudio.paused?pAudio.play().catch(()=>{}):pAudio.pause(); }},"▶"),
+      h("button",{type:"button",class:"icon",id:"pNext","aria-label":"Próxima",onclick:()=>pStep(1)},"⏭")),
+    h("div",{class:"p-seek"},
+      h("span",{id:"pNow",class:"mono small",text:"0:00"}),
+      h("input",{type:"range",id:"pRange",min:"0",max:"1000",value:"0","aria-label":"Progresso",
+        oninput:e=>{ if(isFinite(pAudio.duration)&&pAudio.duration>0) pAudio.currentTime=pAudio.duration*Number(e.target.value)/1000; }}),
+      h("span",{id:"pDur",class:"mono small",text:"0:00"})),
+    h("div",{class:"p-tools"},
+      h("button",{type:"button",class:"icon",id:"pShuffle",onclick:()=>{ P.shuffle=!P.shuffle; lsSet("alv.pShuffle",P.shuffle?"1":""); paintPlayerTools(); }},"🔀"),
+      h("button",{type:"button",class:"icon",id:"pRepeat",onclick:()=>{ P.repeat=P.repeat==="off"?"all":P.repeat==="all"?"one":"off"; lsSet("alv.pRepeat",P.repeat); paintPlayerTools(); }},"🔁"),
+      h("button",{type:"button",class:"icon",id:"pSpeed",onclick:()=>{ const opts=[0.75,0.9,1,1.25]; P.speed=opts[(opts.indexOf(P.speed)+1)%opts.length]; pAudio.playbackRate=P.speed; lsSet("alv.pSpeed",String(P.speed)); paintPlayerTools(); }},"1×"),
+      h("span",{id:"pLyric",class:"p-lyric small muted"})));
+  document.body.append(bar);
+  pAudio.addEventListener("play",paintPlayerTools);
+  pAudio.addEventListener("pause",()=>{ paintPlayerTools(); savePlayerState(); });
+  pAudio.addEventListener("loadedmetadata",()=>{ $("#pDur").textContent=fmt(pAudio.duration); });
+  pAudio.addEventListener("timeupdate",()=>{
+    if(isFinite(pAudio.duration)&&pAudio.duration>0){ $("#pRange").value=String(Math.round(pAudio.currentTime/pAudio.duration*1000)); }
+    $("#pNow").textContent=fmt(pAudio.currentTime);
+    paintLrcLine();
+    if(Date.now()-P.lastSave>3000){ P.lastSave=Date.now(); savePlayerState(); }
+  });
+  pAudio.addEventListener("ended",()=>{
+    if(P.repeat==="one"){ pAudio.currentTime=0; pAudio.play().catch(()=>{}); return; }
+    if(P.shuffle && P.queue.length>1){ let n=P.idx; while(n===P.idx) n=Math.floor(Math.random()*P.queue.length); P.idx=n; loadCurrent(true); return; }
+    if(P.idx<P.queue.length-1){ P.idx++; loadCurrent(true); }
+    else if(P.repeat==="all" && P.queue.length){ P.idx=0; loadCurrent(true); }
+    else { pAudio.currentTime=0; paintPlayerTools(); savePlayerState(); }
+  });
+  if("mediaSession" in navigator){
+    const ms=navigator.mediaSession;
+    ms.setActionHandler("play",()=>pAudio.play().catch(()=>{}));
+    ms.setActionHandler("pause",()=>pAudio.pause());
+    ms.setActionHandler("previoustrack",()=>pStep(-1));
+    ms.setActionHandler("nexttrack",()=>pStep(1));
+    try{ ms.setActionHandler("seekto",d=>{ if(d.seekTime!=null) pAudio.currentTime=d.seekTime; }); }catch{}
+  }
+  paintPlayerTools();
+}
+function paintPlayerTools(){
+  const play=$("#pPlay"); if(!play) return;
+  play.textContent=pAudio.paused?"▶":"⏸";
+  $("#pShuffle").classList.toggle("on",P.shuffle);
+  const r=$("#pRepeat"); r.classList.toggle("on",P.repeat!=="off");
+  r.textContent=P.repeat==="one"?"🔂":"🔁";
+  r.title=P.repeat==="one"?"Repetir esta":P.repeat==="all"?"Repetir todas":"Não repetir";
+  $("#pSpeed").textContent=String(P.speed).replace(".",",")+"×";
+  if("mediaSession" in navigator) navigator.mediaSession.playbackState=pAudio.paused?"paused":"playing";
+}
+function paintLrcLine(){
+  const el=$("#pLyric"); if(!el) return;
+  if(!P.lrcLines.length){ el.textContent=""; return; }
+  let cur=""; for(const l of P.lrcLines){ if(l.t<=pAudio.currentTime) cur=l.text; else break; }
+  if(el.textContent!==cur) el.textContent=cur;
+}
+function loadCurrent(autoplay, seekTo){
+  const m=pCur(); if(!m||!m.blob) return;
+  buildPlayerBar();
+  if(P.url) URL.revokeObjectURL(P.url);
+  P.url=URL.createObjectURL(m.blob); pAudio.src=P.url; pAudio.playbackRate=P.speed;
+  P.lrcLines=parseLrc(m.lrc);
+  const bar=$("#playerBar"); bar.hidden=false; document.body.classList.add("has-player");
+  $("#pTitle").textContent=m.title; $("#pCode").textContent=m.code+" V"+m.version+(m.estilo?" · "+m.estilo:"");
+  const cov=$("#pCover"); cov.textContent="";
+  if(m.capaThumb){ const img=h("img",{src:m.capaThumb,alt:""}); cov.append(img); } else cov.textContent="♪";
+  $("#pDur").textContent=fmt(m.duration||0); $("#pNow").textContent="0:00"; $("#pRange").value="0";
+  if("mediaSession" in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({ title:m.title, artist:"Alvathom",
+      album:m.code+" V"+m.version, artwork:m.capaThumb?[{src:m.capaThumb,sizes:"600x600",type:"image/jpeg"}]:[] });
+  }
+  if(seekTo) pAudio.addEventListener("loadedmetadata",()=>{ pAudio.currentTime=seekTo; },{once:true});
+  if(autoplay) pAudio.play().catch(()=>toast("Toque em ▶ para ouvir."));
+  paintPlayerTools(); paintLrcLine(); savePlayerState();
+  if(S.tab==="musicas") document.querySelectorAll("[data-mus-play]").forEach(b=>b.classList.toggle("on",b.dataset.musPlay===m.id));
+}
+function playMusica(id, queueIds){
+  const q=(queueIds&&queueIds.length?queueIds:musAtivas().map(m=>m.id)).filter(x=>musById(x)?.blob);
+  P.queue=q; P.idx=q.indexOf(id);
+  if(P.idx<0){ P.queue=[id]; P.idx=0; }
+  stopAll(); loadCurrent(true);
+}
+function pStep(dir){
+  if(!P.queue.length) return;
+  if(dir<0 && pAudio.currentTime>4){ pAudio.currentTime=0; return; }
+  P.idx=(P.idx+dir+P.queue.length)%P.queue.length; loadCurrent(true);
+}
+function restorePlayer(){
+  try{ const s=JSON.parse(lsGet("alv.player")||"null"); if(!s||!Array.isArray(s.queue)) return;
+    P.queue=s.queue.filter(id=>musById(id)?.blob); P.idx=Math.min(s.idx||0,P.queue.length-1);
+    if(P.idx>=0) loadCurrent(false, s.pos||0);
+  }catch{}
+}
+
+/* ----- tela Músicas ----- */
+function musFiltradas(){
+  const q=S.musQ.trim().toLowerCase();
+  let list=S.musicas.filter(m=>(S.musShowArch||!m.archived)
+    &&(!S.musEstilo||m.estilo===S.musEstilo)
+    &&(!S.musSelo||(S.musSelo==="nuvem"?m.cloud==="nuvem":m.cloud!=="nuvem"))
+    &&(!q||(m.title+" "+m.code+" "+(m.letra||"")).toLowerCase().includes(q)));
+  if(S.musSort==="titulo") list.sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"));
+  else if(S.musSort==="codigo") list.sort((a,b)=>(a.code+"V"+a.version).localeCompare(b.code+"V"+b.version));
+  else list.sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+  return list;
+}
+function roomMusicas(root){
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},
+    head("Sala · Músicas","Todas as suas músicas, num lugar só","Suba MP3, WAV ou M4A. Cada música ganha código ALV, ficha com letra e capa, e toca offline neste aparelho. A cópia na nuvem (Drive) entra na próxima fase."));
+  const fileIn=h("input",{type:"file",accept:"audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg,.mp3,.wav,.m4a,.ogg",multiple:true,hidden:true,
+    onchange:e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) uploadMusicas(fs); }});
+  const drop=h("section",{class:"panel dropzone"},
+    h("button",{type:"button",class:"primary big",onclick:()=>fileIn.click()},"＋ Subir música"), fileIn,
+    h("p",{class:"small muted",text:"Pode escolher várias de uma vez. No computador, também dá para arrastar os arquivos para cá. Próximo código livre: "+(()=>{const a=new Date().getFullYear();let n=Math.max(a===2026?30:1,Number(lsGet("alv.nextAlv."+a))||0);for(const m of S.musicas){const mm=new RegExp("^ALV-"+a+"-(\\d{4})$").exec(m.code||"");if(mm)n=Math.max(n,Number(mm[1])+1);}return "ALV-"+a+"-"+String(n).padStart(4,"0");})()+"."}),
+    h("p",{class:"small muted",id:"musStorage",text:"Calculando espaço do acervo…"}));
+  drop.addEventListener("dragover",e=>{ e.preventDefault(); drop.classList.add("drag"); });
+  drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
+  drop.addEventListener("drop",e=>{ e.preventDefault(); drop.classList.remove("drag");
+    const fs=[...e.dataTransfer.files]; if(fs.length) uploadMusicas(fs); });
+  wrap.append(drop);
+  const totalBytes=S.musicas.reduce((s,m)=>s+(m.size||0),0);
+  (async()=>{ const el=drop.querySelector("#musStorage"); if(!el) return;
+    let txt="Acervo: "+musAtivas().length+" música(s) · "+fmtBytes(totalBytes)+" neste aparelho · 📱 toca offline";
+    try{ const est=await navigator.storage?.estimate?.();
+      if(est?.quota){ const pct=Math.round((est.usage||0)/est.quota*100);
+        txt+=" · aparelho "+pct+"% cheio"+(pct>=80?" ⚠️ perto do limite — faça backup com áudios":""); } }catch{}
+    el.textContent=txt; })();
+  const busca=h("input",{type:"text",placeholder:"Buscar por título, código ou trecho da letra",value:S.musQ,
+    oninput:e=>{ S.musQ=e.target.value; const pos=e.target.selectionStart; render();
+      const nb=$("#musBusca"); if(nb){ nb.focus(); nb.setSelectionRange(pos,pos); } }});
+  busca.id="musBusca";
+  const selEstilo=h("select",{"aria-label":"Filtrar por estilo",onchange:e=>{ S.musEstilo=e.target.value; render(); }},
+    h("option",{value:"",text:"Todos os estilos"}),
+    ESTILOS.map(x=>h("option",{value:x,text:x,selected:S.musEstilo===x})));
+  const selSelo=h("select",{"aria-label":"Filtrar por selo",onchange:e=>{ S.musSelo=e.target.value; render(); }},
+    [["","Aparelho e nuvem"],["local","⚠️ Só local"],["nuvem","☁️ Na nuvem"]].map(([v,t])=>h("option",{value:v,text:t,selected:S.musSelo===v})));
+  const selSort=h("select",{"aria-label":"Ordenar",onchange:e=>{ S.musSort=e.target.value; render(); }},
+    [["recentes","Mais recentes"],["titulo","Título"],["codigo","Código"]].map(([v,t])=>h("option",{value:v,text:t,selected:S.musSort===v})));
+  const list=musFiltradas();
+  wrap.append(h("section",{class:"panel"},
+    busca,
+    h("div",{class:"grid"},selEstilo,selSelo,selSort),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>{ const q=list.filter(m=>m.blob); if(q.length) playMusica(q[0].id,q.map(m=>m.id)); else toast("Nenhuma música para tocar."); }},"▶ Tocar tudo da lista"),
+      h("button",{type:"button",class:"ghost",onclick:()=>{ S.musShowArch=!S.musShowArch; render(); }},S.musShowArch?"Esconder arquivadas":"Ver arquivadas"))));
+  const panel=h("section",{class:"panel"});
+  if(!list.length) panel.append(h("div",{class:"empty",text:S.musicas.length?"Nenhuma música bate com a busca/filtro.":"Nenhuma música ainda. Toque em ＋ Subir música e escolha os arquivos do celular."}));
+  for(const m of list) panel.append(musCard(m,list));
+  wrap.append(panel);
+  root.append(wrap);
+}
+function musField(label,input){ return h("label",{class:"f"},label,input); }
+function musCard(m,list){
+  const [selo,seloCls]=seloNuvem(m);
+  const cov=m.capaThumb?h("img",{class:"cover",src:m.capaThumb,alt:"Capa de "+m.title}):h("div",{class:"cover",text:"sem capa"});
+  const capaIn=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+    try{ const r=await shrinkImage(f); m.capaThumb=r.thumb; m.capaBlob=f; saveMusSoon(m); render(); toast("Capa salva"); }
+    catch{ toast("Imagem não pôde ser lida."); } }});
+  const versaoIn=h("input",{type:"file",accept:"audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg,.mp3,.wav,.m4a,.ogg",hidden:true,
+    onchange:e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) uploadMusicas(fs,m); }});
+  const txt=(key,ph)=>{ const i=h("input",{type:"text",value:m[key]||"",placeholder:ph||"",onchange:e=>{ m[key]=e.target.value; saveMusSoon(m); }}); return i; };
+  const sel=(key,opts)=>h("select",{onchange:e=>{ m[key]=e.target.value; saveMusSoon(m); if(key==="estilo") render(); }},
+    h("option",{value:"",text:"—"}),opts.map(o=>h("option",{value:o,text:o,selected:m[key]===o})));
+  const area=(key,rows,ph)=>{ const t=h("textarea",{rows,placeholder:ph||"",onchange:e=>{ m[key]=e.target.value; saveMusSoon(m); if(pCur()?.id===m.id) P.lrcLines=parseLrc(m.lrc); }}); t.value=m[key]||""; return t; };
+  const playBtn=h("button",{type:"button",class:"primary","data-mus-play":m.id,
+    onclick:()=>{ if(pCur()?.id===m.id && !pAudio.paused) pAudio.pause();
+      else if(pCur()?.id===m.id) pAudio.play().catch(()=>{});
+      else playMusica(m.id,list.filter(x=>x.blob).map(x=>x.id)); }},"▶ Tocar");
+  if(pCur()?.id===m.id) playBtn.classList.add("on");
+  return h("div",{class:"track"},
+    h("div",{style:"display:flex;flex-direction:column;gap:6px"},cov,capaIn,
+      h("button",{type:"button",class:"icon",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>capaIn.click()},"Capa")),
+    h("div",{class:"body"},
+      h("div",{class:"isrc",text:m.code+" V"+m.version}),
+      h("strong",{style:"font-family:var(--f-display);font-size:18px",text:m.title}),
+      h("div",{class:"row"},
+        h("span",{class:"chip",text:"📱 no aparelho"}),
+        h("span",{class:"chip "+seloCls,text:selo}),
+        m.estilo?h("span",{class:"chip brass",text:m.estilo}):null,
+        h("span",{class:"chip mono",text:fmt(m.duration||0)}),
+        h("span",{class:"chip mono",text:fmtBytes(m.size||0)}),
+        m.archived?h("span",{class:"chip bad",text:"arquivada"}):null),
+      m.blob?playBtn:h("p",{class:"small muted",text:"Áudio não está neste aparelho (restaure um backup com áudios)."}),
+      m.lrc?h("p",{class:"small muted",text:"🎤 Letra sincronizada (LRC) pronta para karaokê"}):null,
+      h("details",null,h("summary",{text:"Ficha: letra, estilo, direitos"}),
+        h("div",{class:"grid"},
+          musField("Título",txt("title")),
+          musField("Estilo",sel("estilo",ESTILOS)),
+          musField("Status",sel("status",MUS_STATUS)),
+          musField("Motor de origem",sel("motor",MOTORES))),
+        musField("Letra",area("letra",6,"Cole a letra aqui")),
+        h("div",{class:"grid"},
+          musField("Letra está",sel("letraStatus",LETRA_STATUS)),
+          musField("Splits (divisão)",txt("splits","Ex.: Carlos 100%")),
+          musField("ISRC",txt("isrc","Pendente")),
+          musField("ECAD / associação",txt("ecad","Pendente"))),
+        musField("Letra sincronizada (LRC, para karaokê)",area("lrc",4,"[00:12.00]Primeira linha…")),
+        musField("Prompt usado",area("prompt",3,"Prompt do motor, se tiver")),
+        h("p",{class:"small muted mono",text:"Checksum: "+(m.checksum?m.checksum.slice(0,16)+"…":"—")+" · arquivo: "+(m.fileName||"—")})),
+      h("div",{class:"row"},versaoIn,
+        h("button",{type:"button",class:"icon",onclick:()=>versaoIn.click()},"＋ Nova versão"),
+        m.blob?h("button",{type:"button",class:"icon",onclick:()=>saveFile(m.code+"-V"+m.version+" "+m.title.replace(/[^\p{L}\p{N} _-]/gu,"")+"."+(MUS_EXT.exec(m.fileName||"")?.[1]||"mp3"),m.blob)},"⤓ Baixar"):null,
+        h("button",{type:"button",class:"icon ghost danger",onclick:async()=>{
+          if(!confirm(m.archived?"Desarquivar "+m.code+"?":"Arquivar "+m.code+" V"+m.version+"? O código não é reutilizado e o áudio continua guardado.")) return;
+          m.archived=!m.archived; saveMusSoon(m); render(); }},m.archived?"Desarquivar":"Arquivar"))));
+}
+
 /* ---------- carregar ---------- */
 async function loadAll(){
-  [S.drafts,S.takes,S.catalog]=await Promise.all([dbAll("drafts"),dbAll("takes"),dbAll("catalog")]);
-  memStore.drafts=S.drafts.slice(); memStore.takes=S.takes.slice(); memStore.catalog=S.catalog.slice();
+  [S.drafts,S.takes,S.catalog,S.musicas]=await Promise.all([dbAll("drafts"),dbAll("takes"),dbAll("catalog"),dbAll("musicas")]);
+  memStore.drafts=S.drafts.slice(); memStore.takes=S.takes.slice(); memStore.catalog=S.catalog.slice(); memStore.musicas=S.musicas.slice();
 }
 (async()=>{
   S.tab=lsGet("alv.tab")||"escritor"; S.cur=lsGet("alv.cur")||null;
@@ -1293,7 +1897,7 @@ async function loadAll(){
   }
   if(!S.drafts.find(d=>d.id===S.cur)) S.cur=S.drafts.slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""))[0].id;
   await askPersist();
-  render();
+  render(); restorePlayer();
   const days=daysSinceBackup(), hasWork=S.takes.some(t=>!t.demo)||S.drafts.length>1;
   if(hasWork && (days===null||days>=7)) setTimeout(()=>toast(days===null?"Você ainda não fez backup. Vá em Catálogo → Backup.":"Faz "+days+" dias sem backup. Vá em Catálogo → Backup."),1200);
 })();
