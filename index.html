@@ -221,6 +221,20 @@ nav.tabs button{font-size:9.5px;padding-inline:1px}
 .k-qtxt{flex:1;min-width:0}.k-qtxt b,.k-qtxt span{display:block;overflow-wrap:anywhere}
 .k-stars button{font-size:30px;min-height:48px;padding:4px 8px}
 .k-stars button.on{color:var(--brass);border-color:var(--brass)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.kpi{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi-num{font-family:var(--f-display);font-weight:700;font-size:19px;color:var(--brass);overflow-wrap:anywhere}
+.kpi-label{font-size:11.5px;color:var(--muted);font-weight:600}
+.chart{display:flex;flex-direction:column;gap:6px}
+.chart h4{margin:6px 0 2px;font-size:13px;color:var(--muted)}
+.bar-row{display:grid;grid-template-columns:minmax(92px,34%) 1fr auto;gap:8px;align-items:center;font-size:13px}
+.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{height:12px;border-radius:999px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.bar-fill{display:block;height:100%;background:var(--gold);border-radius:999px;min-width:4px}
+.bar-num{font-size:12px;color:var(--muted)}
+.lead{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.lead:first-of-type{border-top:none;padding-top:0}
+.lead a.chip{padding:9px 13px;text-decoration:none;display:inline-flex;align-items:center;min-height:38px}
 </style>
 </head>
 <body>
@@ -527,11 +541,11 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 
 
 /* ---------- menu (3 tracinhos) + PIN local ----------
-   O PIN protege Catálogo, PRO, Configurações/chaves e Backup neste aparelho.
+   O PIN protege Catálogo, PRO, Resultados, Configurações/chaves e Backup neste aparelho.
    Guardamos só sal + hash (PBKDF2), nunca o PIN. É uma trava local contra
    acesso casual no celular — não é segurança de servidor e não criptografa
    os dados guardados no navegador. */
-const PROTECTED_TABS = new Set(["catalogo","pro"]);
+const PROTECTED_TABS = new Set(["catalogo","pro","parceiros"]);
 const PIN_LS = "alv.pin.v1";
 let pinPending = null; // ação a executar depois de desbloquear/criar o PIN
 const pinRecord = () => { try{ const r=JSON.parse(lsGet(PIN_LS)); return r && r.salt && r.hash ? r : null; }catch{ return null; } };
@@ -572,8 +586,8 @@ function openPin(mode, pending){
   const m = $("#pinModal"); m.textContent=""; m.hidden=false;
   const titles = {setup:"🔐 Criar seu PIN", unlock:"🔐 Área protegida", change:"🔐 Trocar o PIN"};
   const descs = {
-    setup:"Escolha um PIN de 4 a 8 números. Ele protege Catálogo, PRO, Configurações/chaves e Backup neste celular. Guarde bem: sem o PIN não dá para abrir essas áreas.",
-    unlock:"Digite seu PIN para abrir Catálogo, PRO, Configurações/chaves e Backup.",
+    setup:"Escolha um PIN de 4 a 8 números. Ele protege Catálogo, PRO, Resultados, Configurações/chaves e Backup neste celular. Guarde bem: sem o PIN não dá para abrir essas áreas.",
+    unlock:"Digite seu PIN para abrir Catálogo, PRO, Resultados, Configurações/chaves e Backup.",
     change:"Digite o PIN atual e o novo PIN."
   };
   const mk = (id,label) => h("label",{class:"f",for:id},label,
@@ -629,7 +643,8 @@ const MENU_DESC = {
   escritor:"Da ideia à letra pronta", musico:"Criar música (Suno, Kaggle ou manual)",
   musicas:"Biblioteca com capas: subir e ouvir", cantacomigo:"Karaokê da família com suas músicas", takes:"Comparar versões da faixa",
   lapidador:"Cortar e melhorar o áudio", catalogo:"Faixas finais, ISRC, capas e backup 🔒",
-  pro:"Agentes, lançamento e direitos 🔒"
+  pro:"Agentes, lançamento e direitos 🔒",
+  parceiros:"Origens, parceiros, conversão e comissão 🔒"
 };
 function closeMenu(){ S.menu=false; const d=$("#menuDrawer"); if(d){ d.hidden=true; d.textContent=""; } $("#menuBtn")?.setAttribute("aria-expanded","false"); }
 function renderMenu(){
@@ -646,6 +661,7 @@ function renderMenu(){
     h("p",{class:"small muted",text:"Toque numa sala para ir direto. 🔒 pede seu PIN."}),
     TABS.map(([id,label])=>item(PROTECTED_TABS.has(id)?"🔒":"♪", label, MENU_DESC[id]||"", ()=>{ closeMenu(); go(id); }, S.tab===id)),
     h("div",{class:"menu-sep"}),
+    item("📊","Resultados","Origens, parceiros, conversão e comissão 🔒",()=>{ closeMenu(); go("parceiros"); }, S.tab==="parceiros"),
     item("⚙","Configurações","Chaves da IA e instalar o app 🔒",()=>{ closeMenu(); openCfg(); }, S.cfg),
     item("⤓","Backup","Salvar ou restaurar tudo (no Catálogo) 🔒",()=>{ closeMenu(); go("catalogo"); }, false),
     hasPin()
@@ -661,7 +677,7 @@ function renderMenu(){
 function lockedPanel(what){
   return h("section",{class:"panel",style:"text-align:center"},
     h("h3",{text:"🔒 "+what+" protegido"}),
-    h("p",{class:"small muted",text:hasPin() ? "Digite seu PIN para abrir. Catálogo, PRO, Configurações/chaves e Backup ficam fechados até desbloquear." : "No primeiro uso você cria um PIN de 4 a 8 números para proteger Catálogo, PRO, Configurações/chaves e Backup."}),
+    h("p",{class:"small muted",text:hasPin() ? "Digite seu PIN para abrir. Catálogo, PRO, Resultados, Configurações/chaves e Backup ficam fechados até desbloquear." : "No primeiro uso você cria um PIN de 4 a 8 números para proteger Catálogo, PRO, Resultados, Configurações/chaves e Backup."}),
     h("div",{class:"row",style:"justify-content:center"},
       h("button",{type:"button",class:"primary big",onclick:()=>requireUnlock(()=>render())}, hasPin() ? "🔐 Desbloquear com PIN" : "🔐 Criar PIN e abrir")),
     h("p",{class:"small muted",text:"Trava local neste aparelho — não é segurança de servidor."}));
@@ -691,7 +707,7 @@ function cfgPanel(){
         has?h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ lsSet(p.ls,""); toast("Chave da "+p.name+" apagada"); render(); }},"Apagar"):null); })),
     h("div",{class:"menu-sep"}),
     h("h3",{text:"🔐 PIN das áreas protegidas"}),
-    h("p",{class:"small muted",text:"Catálogo, PRO, Configurações/chaves e Backup pedem seu PIN. Trava local neste celular — não é segurança de servidor e não criptografa os dados do navegador."}),
+    h("p",{class:"small muted",text:"Catálogo, PRO, Resultados, Configurações/chaves e Backup pedem seu PIN. Trava local neste celular — não é segurança de servidor e não criptografa os dados do navegador."}),
     h("div",{class:"row"},
       h("button",{type:"button",onclick:()=>openPin("change",()=>render())},"✎ Trocar PIN"),
       h("button",{type:"button",onclick:lockNow},"🔓 Bloquear agora")),
@@ -740,10 +756,10 @@ function render(){
   if(S.cfg && !isLocked() && hasPin()) room.append(h("div",{class:"wrap",style:"margin-bottom:16px"},cfgPanel()));
   else if(S.cfg){ S.cfg=false; }
   if(PROTECTED_TABS.has(S.tab) && (isLocked() || !hasPin())){
-    room.append(lockedPanel(S.tab==="catalogo"?"Catálogo":"PRO")); paintMics(); return;
+    room.append(lockedPanel({catalogo:"Catálogo",pro:"PRO",parceiros:"Resultados"}[S.tab]||"Área")); paintMics(); return;
   }
-  if(!curDraft() && S.tab!=="musicas" && S.tab!=="cantacomigo"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
-  ({escritor:roomEscritor,musico:roomMusico,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro})[S.tab](room);
+  if(!curDraft() && S.tab!=="musicas" && S.tab!=="cantacomigo" && S.tab!=="parceiros"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
+  ({escritor:roomEscritor,musico:roomMusico,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro,parceiros:roomParceiros})[S.tab](room);
   paintMics();
 }
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
@@ -1402,7 +1418,7 @@ async function exportBackup(withAudio){
     const takes=S.takes.map(({blob,...rest})=>withAudio?{...rest,audioFile:"audios/"+rest.id+"."+audioExt(rest)}:rest);
     const catalog=S.catalog.map(({coverBlob,...rest})=>withAudio&&coverBlob?{...rest,coverFile:"capas/"+rest.id+".img",coverType:coverBlob.type||"image/jpeg"}:rest);
     const musicas=S.musicas.map(({blob,capaBlob,...rest})=>withAudio?{...rest,audioFile:blob?"musicas/"+rest.code+"-V"+rest.version+"."+(MUS_EXT.exec(rest.fileName||"")?.[1]||"mp3"):null,capaFile:capaBlob?"capas-musicas/"+rest.id+".img":null,capaType:capaBlob?.type||null}:rest);
-    const data={app:"Estúdio Alvathom Music",version:3,exportedAt:now(),drafts:S.drafts,takes,catalog,musicas};
+    const data={app:"Estúdio Alvathom Music",version:3,exportedAt:now(),drafts:S.drafts,takes,catalog,musicas,leads:loadLeads()};
     let ok;
     if(!withAudio){
       ok=await saveFile(`alvathom-backup-${stamp}.json`,JSON.stringify(data,null,1));
@@ -1451,6 +1467,7 @@ async function importBackup(file){
       const mm=/^ALV-(\d{4})-(\d{4})$/.exec(m.code||"");
       if(mm){ const k="alv.nextAlv."+mm[1]; lsSet(k,String(Math.max(Number(lsGet(k))||0,Number(mm[2])+1))); }
     }
+    if(Array.isArray(data.leads)) saveLeads(data.leads);
     freeAllUrls(); S.lap.takeId=null; S.lap.buffer=null;
     await loadAll(); render(); toast("Backup restaurado");
   }catch{ toast("Arquivo de backup inválido."); }
@@ -1507,6 +1524,155 @@ function roomCatalogo(root){
     h("p",{class:"small muted",text:"\"Backup com áudios\" gera um arquivo .zip com dados, takes e capas originais."}),
     h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),h("button",{type:"button",onclick:()=>{ if(confirm("Backup SEM áudios guarda só textos e fichas. As músicas e takes NÃO vão nele. Continuar?")) exportBackup(false); }},"⤓ Só dados (sem áudios)"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup")),
     h("p",{class:"small muted",text:"Sobre o ISRC: o código BR-AVT é interno, para organizar. Para lançar nas plataformas, use o ISRC que sua distribuidora ou associação (UBC, Abramus etc.) emitir e troque no campo acima."})));
+  root.append(wrap);
+}
+
+/* ---------- RESULTADOS: medição de origens e parceiros ----------
+   Painel grátis, sem servidor: cada contato que chega (WhatsApp com
+   "Origem:", site com UTM, indicação) vira um lead registrado aqui.
+   Fica no aparelho (localStorage), atrás do PIN, e entra no backup.
+   Captura: cole a mensagem do WhatsApp ou o link com UTM que o app
+   reconhece rede/parceiro/página sozinho. */
+const LEAD_STATUS=["Novo","Em contato","Proposta enviada","Fechado","Perdido"];
+const LEAD_PARCEIROS=["Studio Alvathom","KEG Melo","X Soluções","Indicação","Outro"];
+const LEAD_REDES=["WhatsApp","Instagram","TikTok","Facebook","YouTube","Google","Site","Indicação","Outro"];
+function loadLeads(){ try{ const a=JSON.parse(lsGet("alv.leads.v1")||"[]"); return Array.isArray(a)?a:[]; }catch{ return []; } }
+function saveLeads(a){ return lsSet("alv.leads.v1",JSON.stringify(a)); }
+const brl=v=>"R$ "+(Number(v)||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function parseMoney(s){ const n=parseFloat(String(s||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3})/g,"").replace(",",".")); return isFinite(n)?n:0; }
+/* Reconhece a origem num texto colado: mensagem do WhatsApp
+   ("Origem: Instagram · bio · KEG — comprar") ou link com UTM. */
+function parseOrigem(text){
+  const t=String(text||""); const out={rede:"",parceiro:"",detalhe:"",utm:{}};
+  const utm=t.match(/utm_source=([^&\s]+)/i);
+  if(utm){ const q=new URLSearchParams(t.slice(t.indexOf("?")+1).split(/\s/)[0]);
+    for(const k of ["utm_source","utm_medium","utm_campaign","utm_content"]) if(q.get(k)) out.utm[k]=q.get(k);
+    const src=(out.utm.utm_source||"").toLowerCase();
+    out.rede={instagram:"Instagram",tiktok:"TikTok",facebook:"Facebook",youtube:"YouTube",google:"Google",whatsapp:"WhatsApp"}[src]||"Site";
+    out.detalhe=[out.utm.utm_campaign,out.utm.utm_content].filter(Boolean).join(" · ");
+  }
+  const m=t.match(/Origem:\s*([^\n.]+)/i);
+  if(m){ const parts=m[1].split("·").map(s=>s.trim()).filter(Boolean);
+    const rede=LEAD_REDES.find(r=>parts.some(p=>p.toLowerCase()===r.toLowerCase()));
+    if(rede) out.rede=rede;
+    out.detalhe=parts.filter(p=>p.toLowerCase()!==(out.rede||"").toLowerCase()).join(" · ")||out.detalhe;
+  }
+  const low=t.toLowerCase();
+  if(/keg/.test(low)) out.parceiro="KEG Melo";
+  else if(/x solu/.test(low)) out.parceiro="X Soluções";
+  else if(/indica/.test(low)) out.parceiro="Indicação";
+  else if(/studio|alvathom|site|servi[çc]os|crm/.test(low)) out.parceiro="Studio Alvathom";
+  if(!out.rede && /whats/.test(low)) out.rede="WhatsApp";
+  return out;
+}
+function leadStats(leads){
+  const fechados=leads.filter(l=>l.status==="Fechado");
+  const valor=fechados.reduce((s,l)=>s+(Number(l.valor)||0),0);
+  const comissao=fechados.reduce((s,l)=>s+(Number(l.comissao)||0),0);
+  const propostas=leads.filter(l=>["Proposta enviada","Fechado"].includes(l.status)).length;
+  const group=(key)=>{ const map=new Map();
+    for(const l of leads){ const k=l[key]||"—"; const g=map.get(k)||{n:0,fechados:0,valor:0,comissao:0};
+      g.n++; if(l.status==="Fechado"){ g.fechados++; g.valor+=Number(l.valor)||0; g.comissao+=Number(l.comissao)||0; } map.set(k,g); }
+    return [...map.entries()].sort((a,b)=>b[1].n-a[1].n); };
+  return {total:leads.length,fechados:fechados.length,valor,comissao,propostas,
+    conversao:leads.length?Math.round(fechados.length/leads.length*100):0,
+    porRede:group("rede"),porParceiro:group("parceiro"),porStatus:group("status")};
+}
+function barChart(title,rows){
+  const max=Math.max(1,...rows.map(([,g])=>g.n));
+  return h("div",{class:"chart"},h("h4",{text:title}),
+    rows.length?rows.map(([k,g])=>h("div",{class:"bar-row"},
+      h("span",{class:"bar-label",text:k}),
+      h("span",{class:"bar-track"},h("span",{class:"bar-fill",style:"width:"+Math.round(g.n/max*100)+"%"})),
+      h("span",{class:"bar-num mono",text:g.n+(g.fechados?" · "+g.fechados+"✓":"")})))
+    :h("p",{class:"small muted",text:"Sem dados ainda."}));
+}
+function leadsCsv(leads){
+  const head=["data","nome","telefone","parceiro","rede","detalhe_origem","utm_source","utm_medium","utm_campaign","utm_content","status","valor_fechado","comissao","obs"];
+  const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const rows=leads.map(l=>[l.data,l.nome,l.telefone,l.parceiro,l.rede,l.detalhe,l.utm?.utm_source||"",l.utm?.utm_medium||"",l.utm?.utm_campaign||"",l.utm?.utm_content||"",l.status,l.valor||"",l.comissao||"",l.obs].map(esc).join(";"));
+  return "﻿"+[head.join(";"),...rows].join("\r\n");
+}
+let leadEdit=null; /* id em edição, ou "novo" */
+function roomParceiros(root){
+  const leads=loadLeads().slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
+  const st=leadStats(leads);
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},
+    head("Resultados · Origens e parceiros","De onde vem cada cliente, e quanto rende","Registre cada contato que chega. A mensagem do WhatsApp já traz a origem: cole ela no campo abaixo que o painel reconhece rede e parceiro. Tudo fica neste aparelho, atrás do PIN, sem custo."));
+  /* KPIs */
+  wrap.append(h("section",{class:"kpis"},
+    [["Contatos",st.total],["Propostas",st.propostas],["Fechados",st.fechados+" ("+st.conversao+"%)"],
+     ["Valor fechado",brl(st.valor)],["Sua comissão",brl(st.comissao)]]
+    .map(([k,v])=>h("div",{class:"kpi"},h("span",{class:"kpi-num",text:String(v)}),h("span",{class:"kpi-label",text:k})))));
+  /* gráficos */
+  wrap.append(h("section",{class:"panel"},
+    h("h3",{text:"📊 De onde está vindo"}),
+    barChart("Por rede / origem",st.porRede),
+    barChart("Por parceiro",st.porParceiro),
+    barChart("Por etapa",st.porStatus),
+    h("p",{class:"small muted",text:"✓ = fechados naquela origem. Conversão geral: "+st.conversao+"% dos contatos fecharam."})));
+  /* novo / editar */
+  const editing=leadEdit==="novo"?{}:leads.find(l=>l.id===leadEdit);
+  if(editing){
+    const f={};
+    const inp=(label,key,attrs)=>{ const i=h("input",{type:"text",value:editing[key]??"",...(attrs||{})}); f[key]=i; return h("label",{class:"f"},label,i); };
+    const sel=(label,key,opts)=>{ const s=h("select",null,opts.map(o=>h("option",{value:o,text:o,selected:(editing[key]||opts[0])===o}))); f[key]=s; return h("label",{class:"f"},label,s); };
+    const paste=h("textarea",{rows:3,placeholder:"Cole aqui a mensagem do WhatsApp (com a linha Origem:) ou o link com UTM…"});
+    const recognized=h("p",{class:"small muted",text:"Ao colar, rede, parceiro e detalhe preenchem sozinhos. Confira antes de salvar."});
+    paste.addEventListener("input",()=>{ const p=parseOrigem(paste.value);
+      if(p.rede) f.rede.value=p.rede; if(p.parceiro) f.parceiro.value=p.parceiro;
+      if(p.detalhe) f.detalhe.value=p.detalhe;
+      f._utm=p.utm;
+      recognized.textContent=(p.rede||p.parceiro)?"Reconhecido: "+[p.rede,p.parceiro,p.detalhe].filter(Boolean).join(" · ")+" ✓":"Não reconheci a origem nesse texto. Preencha na mão abaixo."; });
+    const save=async()=>{ const all=loadLeads();
+      const lead={id:editing.id||uid(),data:f.data.value||new Date().toLocaleDateString("sv-SE"),
+        nome:f.nome.value.trim(),telefone:f.telefone.value.trim(),parceiro:f.parceiro.value,rede:f.rede.value,
+        detalhe:f.detalhe.value.trim(),status:f.status.value,valor:parseMoney(f.valor.value),
+        comissao:parseMoney(f.comissao.value),obs:f.obs.value.trim(),utm:f._utm||editing.utm||{}};
+      if(!lead.nome&&!lead.telefone){ toast("Coloque nome ou telefone do contato."); return; }
+      const i=all.findIndex(l=>l.id===lead.id); if(i>=0) all[i]=lead; else all.push(lead);
+      if(!saveLeads(all)){ toast("Este navegador não deixou salvar."); return; }
+      leadEdit=null; toast("Lead salvo ✓"); render(); };
+    wrap.append(h("section",{class:"panel"},
+      h("h3",{text:editing.id?"✎ Editar contato":"＋ Novo contato (lead)"}),
+      h("label",{class:"f"},"Colar mensagem / link com UTM",paste),recognized,
+      h("div",{class:"grid"},inp("Nome","nome"),inp("Telefone / WhatsApp","telefone",{inputmode:"tel"})),
+      h("div",{class:"grid"},sel("Parceiro","parceiro",LEAD_PARCEIROS),sel("Rede / origem","rede",LEAD_REDES)),
+      inp("Detalhe da origem (página, bio, botão…)","detalhe"),
+      h("div",{class:"grid"},sel("Etapa","status",LEAD_STATUS),
+        (()=>{ const i=h("input",{type:"date",value:editing.data||new Date().toLocaleDateString("sv-SE")}); f.data=i; return h("label",{class:"f"},"Data",i); })()),
+      h("div",{class:"grid"},
+        (()=>{ const i=h("input",{type:"text",inputmode:"decimal",placeholder:"Ex.: 2.990,00",value:editing.valor?String(editing.valor).replace(".",","):""}); f.valor=i; return h("label",{class:"f"},"Valor fechado (R$)",i); })(),
+        (()=>{ const i=h("input",{type:"text",inputmode:"decimal",placeholder:"Ex.: 299,00",value:editing.comissao?String(editing.comissao).replace(".",","):""}); f.comissao=i; return h("label",{class:"f"},"Sua comissão (R$)",i); })()),
+      inp("Observação","obs"),
+      h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:save},"Salvar lead"),
+        h("button",{type:"button",class:"ghost",onclick:()=>{ leadEdit=null; render(); }},"Cancelar"))));
+  } else {
+    wrap.append(h("div",{class:"row"},
+      h("button",{type:"button",class:"primary big",onclick:()=>{ leadEdit="novo"; render(); }},"＋ Registrar contato"),
+      h("button",{type:"button",onclick:async()=>{ if(!leads.length){ toast("Nenhum lead para exportar ainda."); return; }
+        await saveFile("resultados-parceiros-"+new Date().toLocaleDateString("sv-SE")+".csv",new Blob([leadsCsv(leads)],{type:"text/csv;charset=utf-8"})); }},"⤓ Exportar CSV")));
+  }
+  /* lista */
+  const list=h("section",{class:"panel"},h("h3",{text:"Contatos ("+leads.length+")"}));
+  if(!leads.length) list.append(h("div",{class:"empty",text:"Nenhum contato registrado ainda. Quando chegar um WhatsApp com a linha Origem:, toque em Registrar contato e cole a mensagem."}));
+  for(const l of leads){
+    const wa=l.telefone?h("a",{href:"https://wa.me/55"+String(l.telefone).replace(/\D/g,"").replace(/^55/,""),target:"_blank",rel:"noopener",class:"chip brass",text:"WhatsApp"}):null;
+    const delBox=h("span",{class:"row"});
+    delBox.append(h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ delBox.textContent="";
+      delBox.append(h("span",{class:"confirm"},"Apagar?",h("button",{class:"danger",type:"button",onclick:()=>{ saveLeads(loadLeads().filter(x=>x.id!==l.id)); render(); }},"Apagar"),
+        h("button",{type:"button",onclick:()=>render()},"Cancelar"))); }},"Apagar"));
+    list.append(h("div",{class:"lead"},
+      h("div",{class:"labelbar"},h("b",{text:l.nome||l.telefone||"Sem nome"}),
+        h("span",{class:"chip"+(l.status==="Fechado"?" brass":l.status==="Perdido"?"":" ok"),text:l.status})),
+      h("p",{class:"small muted",text:[l.data,l.parceiro,l.rede,l.detalhe].filter(Boolean).join(" · ")}),
+      (l.valor||l.comissao)?h("p",{class:"small",text:"Valor "+brl(l.valor)+(l.comissao?" · comissão "+brl(l.comissao):"")}):null,
+      l.obs?h("p",{class:"small muted",text:l.obs}):null,
+      h("div",{class:"row"},wa,
+        h("button",{type:"button",class:"icon",onclick:()=>{ leadEdit=l.id; render(); window.scrollTo(0,0); }},"✎ Editar"),delBox)));
+  }
+  wrap.append(list);
+  wrap.append(h("p",{class:"small muted",text:"Como medir certo: use sempre o link da rede certa (kit de links com UTM) e não apague a linha Origem: da mensagem. Os leads entram no backup do Catálogo. Dados só neste aparelho — exporte o CSV de vez em quando."}));
   root.append(wrap);
 }
 
