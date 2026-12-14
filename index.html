@@ -1023,7 +1023,7 @@ function kieErr(code,msg){
     code===429 ? "Muitos pedidos seguidos"+detail+". Espere um minuto e tente de novo." :
     code===430 ? "A Kie.ai está ocupada agora"+detail+". Tente de novo em alguns minutos." :
     code===455 ? "A Kie.ai está em manutenção"+detail+". Tente mais tarde." :
-    code===422 || code===400 ? "A Kie.ai não aceitou o pedido"+detail+". Confira título, estilo e letra." :
+    code===422 || code===400 ? "A Kie.ai não aceitou o pedido"+detail+". Confira os dados do pedido." :
     "A Kie.ai respondeu com erro"+detail+".";
 }
 async function kieFetch(path, opts={}, keyOverride){
@@ -2353,29 +2353,94 @@ function roomMusicas(root){
   root.append(wrap);
 }
 function musField(label,input){ return h("label",{class:"f"},label,input); }
-/* Capa com IA sem chave/custo: monta o prompt padrão Alvathom, copia e abre
-   o compartilhamento do celular (Muse, WhatsApp…). A imagem gerada volta
-   pelo botão "Capa". Nada é enviado pelo app e nenhum dado sai daqui sem
-   o Carlos escolher o destino na folha de compartilhamento. */
+/* Capa com IA DIRETO no app pela Kie.ai (mesma chave salva do Suno):
+   modelo nano-banana-pro, quadrada 1:1, 4K, JPG — 24 créditos
+   (~US$ 0,12) por capa, com confirmação ANTES de gastar. A imagem
+   volta, é ajustada para 3000×3000 e salva na ficha (capaBlob +
+   capaThumb), entrando no backup com áudios. Sem chave, o botão
+   orienta colar a chave na sala Criar; o prompt grátis p/ Muse
+   continua como opção separada. */
+const CAPA_KIE={model:"nano-banana-pro",credits:24,usd:"US$ 0,12"};
 function capaPromptIA(m){
   const titulo=(m.title||"Sem título").trim();
   const estilo=m.estilo||"música brasileira";
   const letra=String(m.letra||"").replace(/\[[^\]]*\]/g," ").replace(/\s+/g," ").trim().slice(0,500);
   return [
-    "Crie uma capa de música quadrada 3000×3000 px, cinematográfica, no padrão Alvathom Music: fundo roxo escuro profundo, luz e detalhes dourados, clima de palco elegante, contraste alto e leitura perfeita em miniatura.",
-    "Título da música em destaque, escrito exatamente assim: \""+titulo+"\".",
-    "Assinatura no topo ou no rodapé: \"♪ ALVATHOM MUSIC ♪\". Monograma \"A\" dourado discreto, sem exagerar.",
+    "Crie uma capa de música quadrada (1:1), cinematográfica, no padrão Alvathom Music: fundo roxo escuro profundo, luz e detalhes dourados, clima de palco elegante, contraste alto e leitura perfeita em miniatura.",
+    "Título da música em destaque, escrito exatamente assim, sem erro de ortografia: \""+titulo+"\".",
+    "Assinatura no topo: \"♪ ALVATHOM MUSIC ♪\". Monograma \"A\" dourado discreto, sem exagerar.",
     "Estilo da música: "+estilo+". A cena deve traduzir esse ritmo e o sentimento da letra, com personagem em silhueta ou de costas — não invente rosto de pessoa real nem de artista conhecido.",
     letra?("Trecho da letra para inspirar a cena (não escrever a letra na capa): \""+letra+"\""):"Sem letra cadastrada: crie a cena a partir do título e do estilo.",
-    "Sem marca d'água, sem texto extra, sem logotipo de outra marca. Entregue só a imagem quadrada da capa."
+    "Sem marca d'água, sem texto extra além do título e da assinatura, sem logotipo de outra marca. Entregue só a imagem quadrada da capa."
   ].join("\n");
 }
-async function gerarCapaIA(m,statusEl){
+const capaBusy=new Set();
+async function capaPara3000(blob){
+  const img=new Image(); const u=URL.createObjectURL(blob);
+  try{
+    await new Promise((res,rej)=>{ img.onload=res; img.onerror=rej; img.src=u; });
+    const s=3000, c=document.createElement("canvas"); c.width=c.height=s;
+    const x=c.getContext("2d"); const m=Math.min(img.width,img.height);
+    x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);
+    return await new Promise(res=>c.toBlob(b=>res(b||blob),"image/jpeg",0.92));
+  }catch{ return blob; } finally{ URL.revokeObjectURL(u); }
+}
+async function gerarCapaIA(m,statusEl,btn){
+  const say=(cls,txt)=>{ if(statusEl){ statusEl.className="status "+cls; statusEl.textContent=txt; } };
+  if(capaBusy.has(m.id)){ say("err","Já tem uma capa sendo gerada para esta música. Espere terminar para não pagar duas vezes."); return; }
+  if(!kieKey()){ say("err","Falta a chave da Kie.ai (a mesma do Suno). Vá em Criar → Suno (Kie.ai), cole a chave uma vez e volte aqui. Ou use o prompt grátis abaixo."); toast("Cole a chave da Kie.ai na sala Criar"); return; }
+  const prompt=capaPromptIA(m);
+  let saldo=null; try{ saldo=await checkKieKey(); }catch(e){ say("err",e.message||"Não deu para conferir a chave."); return; }
+  if(saldo!=null && saldo<CAPA_KIE.credits){ say("err","Saldo Kie: "+saldo+" créditos. A capa 4K usa "+CAPA_KIE.credits+" créditos ("+CAPA_KIE.usd+"). Recarregue em kie.ai ou use o prompt grátis."); return; }
+  const ok=confirm("Gerar capa com IA na Kie.ai (PAGO)?\n\nMúsica: "+(m.title||"Sem título")+"\nModelo: Nano Banana Pro · quadrada 4K\nCusto: "+CAPA_KIE.credits+" créditos ("+CAPA_KIE.usd+")"+(saldo!=null?"\nSeu saldo: "+saldo+" créditos":"")+(m.capaBlob?"\nA capa atual será substituída.":"")+"\n\nToque OK só se quer pagar esta capa.");
+  if(!ok){ say("","Cancelado. Nenhum crédito foi usado."); return; }
+  capaBusy.add(m.id); if(btn){ btn.disabled=true; btn.textContent="⏳ Gerando capa…"; }
+  say("","Gerando a capa na Kie.ai… pode levar 1 a 2 minutos. Não feche o app.");
+  try{
+    const body={model:CAPA_KIE.model,input:{prompt,aspect_ratio:"1:1",resolution:"4K",output_format:"jpg"}};
+    let data;
+    try{ data=await kieFetch("/createTask",{method:"POST",body:JSON.stringify(body)}); }
+    catch(e){ if(/callback/i.test(e.message)){ body.callBackUrl=location.origin+location.pathname; data=await kieFetch("/createTask",{method:"POST",body:JSON.stringify(body)}); } else throw e; }
+    const taskId=data.taskId||data.task_id;
+    if(!taskId) throw new Error("A Kie.ai não devolveu o número do pedido da capa. Tente de novo.");
+    m.capaPrompt=prompt; m.capaTaskId=taskId; saveMusSoon(m);
+    let imgUrl="";
+    const t0=Date.now();
+    while(Date.now()-t0<5*60*1000){
+      await new Promise(r=>setTimeout(r,5000));
+      let info; try{ info=await kieFetch("/recordInfo?taskId="+encodeURIComponent(taskId)); }
+      catch(e){ if(e.code===401) throw e; continue; }
+      if(info.state==="success"){
+        const urls=[...new Set(collectUrls(info.resultJson,[]))];
+        imgUrl=urls.find(u=>/\.(jpe?g|png|webp)(\?|$)/i.test(u))||urls[0]||"";
+        break;
+      }
+      if(info.state==="fail") throw new Error(kieFailText(info.failCode,info.failMsg));
+    }
+    if(!imgUrl) throw new Error("A capa demorou demais. Confira em kie.ai/logs se ela ficou pronta; nenhum novo pedido foi feito.");
+    let blob=null;
+    try{ const r=await fetch(imgUrl); if(r.ok) blob=await r.blob(); }catch{}
+    if(blob && /^image\//.test(blob.type||"image/jpeg")){
+      const final=await capaPara3000(blob);
+      const thumb=await shrinkImage(final);
+      m.capaBlob=final; m.capaThumb=thumb.thumb;
+    }else{
+      m.capaThumb=imgUrl; // navegador não baixou: mostra pela URL da Kie
+    }
+    m.capaUrl=imgUrl; m.capaMotor="Kie.ai nano-banana-pro 4K"; m.updatedAt=now();
+    await dbPut("musicas",m);
+    say("ok","Capa gerada e salva na ficha ✓ "+(m.capaBlob?"3000×3000, entra no backup com áudios.":"(mostrando pela URL da Kie; baixe e coloque pelo botão Capa para guardar offline)"));
+    toast("🎨 Capa pronta: "+(m.title||""));
+    if(S.tab==="musicas") render();
+  }catch(e){ say("err",e.message||"Erro ao gerar a capa."); }
+  finally{ capaBusy.delete(m.id); if(btn && btn.isConnected){ btn.disabled=false; btn.textContent="✦ Gerar capa com IA (Kie)"; } }
+}
+async function promptCapaGratis(m,statusEl){
   const prompt=capaPromptIA(m);
   m.capaPrompt=prompt; saveMusSoon(m);
   const copiou=await copy(prompt);
-  const instrucao="Prompt da capa copiado. Cole no Muse (ou compartilhe), salve a imagem gerada e volte aqui: toque em Capa para colocar na música. Sem chave e sem custo neste app.";
-  if(statusEl) statusEl.textContent=instrucao;
+  const instrucao="Prompt da capa copiado (grátis). Cole no Muse, salve a imagem gerada e volte aqui: toque em Capa para colocar na música.";
+  if(statusEl){ statusEl.className="status"; statusEl.textContent=instrucao; }
   if(navigator.share){
     try{ await navigator.share({title:"Capa com IA — "+(m.title||"Alvathom"),text:prompt}); }
     catch(e){ if(e&&e.name!=="AbortError") toast("Compartilhar não abriu. O prompt já está copiado: cole no Muse."); }
@@ -2398,8 +2463,9 @@ function musCard(m,list){
       else if(pCur()?.id===m.id) pAudio.play().catch(()=>{});
       else playMusica(m.id,list.filter(x=>x.blob).map(x=>x.id)); }},"▶ Tocar");
   if(pCur()?.id===m.id) playBtn.classList.add("on");
-  const capaStatus=h("p",{class:"small muted",text:"✦ Gerar capa com IA monta o prompt padrão Alvathom (roxo/dourado), copia e abre o compartilhamento. Cole no Muse, salve a imagem e volte: toque em Capa para colocar aqui."});
-  const capaIaBtn=()=>h("button",{type:"button",class:"icon",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>gerarCapaIA(m,capaStatus)},"✦ Gerar capa com IA");
+  const capaStatus=h("p",{class:"small muted",text:"✦ Gerar capa com IA (Kie) cria a capa quadrada roxo/dourado direto no app com sua chave Kie e salva na ficha — pede confirmação do custo (24 créditos, ~US$ 0,12) antes. Sem custo: Prompt grátis copia o prompt p/ colar no Muse."});
+  const capaIaBtn=()=>h("button",{type:"button",class:"icon","data-capa-ia":m.id,style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:e=>gerarCapaIA(m,capaStatus,e.currentTarget)},"✦ Gerar capa com IA (Kie)");
+  const capaGratisBtn=()=>h("button",{type:"button",class:"icon ghost",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>promptCapaGratis(m,capaStatus)},"Prompt grátis (Muse)");
   return h("div",{class:"track"},
     h("div",{style:"display:flex;flex-direction:column;gap:6px"},cov,capaIn,
       h("button",{type:"button",class:"icon",style:"font-size:12px;padding:6px 8px;min-height:32px",onclick:()=>capaIn.click()},"Capa"),
@@ -2417,7 +2483,7 @@ function musCard(m,list){
       m.blob?playBtn:h("p",{class:"small muted",text:"Áudio não está neste aparelho (restaure um backup com áudios)."}),
       m.lrc?h("p",{class:"small muted",text:"🎤 Letra sincronizada (LRC) pronta para karaokê"}):null,
       h("details",null,h("summary",{text:"Ficha: letra, estilo, direitos"}),
-        h("div",{class:"row"},capaIaBtn(),
+        h("div",{class:"row"},capaIaBtn(),capaGratisBtn(),
           h("button",{type:"button",class:"icon",onclick:()=>capaIn.click()},"Capa (colocar imagem)")),
         capaStatus,
         h("div",{class:"grid"},
