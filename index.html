@@ -659,6 +659,46 @@ const MENU_DESC = {
   parceiros:"Origens, parceiros, conversão e comissão 🔒"
 };
 function closeMenu(){ S.menu=false; const d=$("#menuDrawer"); if(d){ d.hidden=true; d.textContent=""; } $("#menuBtn")?.setAttribute("aria-expanded","false"); }
+/* Saldo Suno (Kie.ai) no menu: consulta GRÁTIS (GET /chat/credit), não gasta crédito.
+   1 música Suno ≈ 12 créditos (2 versões) · 1 capa Kie ≈ 24 créditos · 1 crédito ≈ US$ 0,005. */
+const KIE_MUSICA_CRED=12, KIE_CAPA_CRED=24, KIE_RECARREGAR_ABAIXO=60;
+function kieSaldoCache(){ try{ const c=JSON.parse(lsGet("alv.kieSaldo")||"null"); return c && isFinite(c.credit) ? c : null; }catch{ return null; } }
+function kieSaldoTexto(credit){
+  const mus=Math.floor(credit/KIE_MUSICA_CRED), capas=Math.floor(credit/KIE_CAPA_CRED);
+  const usd=(credit*0.005).toFixed(2).replace(".",",");
+  let aviso = credit<KIE_MUSICA_CRED ? "⚠ Recarregue agora: não dá para 1 música."
+    : credit<KIE_RECARREGAR_ABAIXO ? "⚠ Saldo baixo: programe a recarga."
+    : "✓ Saldo ok por enquanto.";
+  return credit+" créditos (≈ US$ "+usd+") · dá p/ ~"+mus+" música"+(mus===1?"":"s")+" Suno ou ~"+capas+" capa"+(capas===1?"":"s")+" Kie. "+aviso;
+}
+function kieSaldoCard(){
+  const linha=h("p",{class:"small",id:"kieSaldoLinha",style:"margin:4px 0"});
+  const quando=h("p",{class:"small muted",id:"kieSaldoQuando",style:"margin:2px 0"});
+  const cache=kieSaldoCache();
+  const pintar=(credit,at,erro)=>{
+    if(erro){ linha.textContent="Não deu para conferir agora. "+erro; }
+    else if(credit==null){ linha.textContent="Sem chave salva neste aparelho. Cole em Criar → Suno (Kie.ai) uma vez só."; }
+    else linha.textContent=kieSaldoTexto(credit);
+    quando.textContent = at ? "Conferido em "+new Date(at).toLocaleString("pt-BR")+" · consulta grátis, não gasta crédito." : "Consulta grátis, não gasta crédito.";
+  };
+  pintar(cache?cache.credit:null, cache?cache.at:null, null);
+  const atualizar=async btn=>{
+    if(!kieKey()){ pintar(null,null,null); toast("Cole a chave em Criar → Suno (Kie.ai)"); return; }
+    if(btn){ btn.disabled=true; btn.textContent="Conferindo (grátis)…"; }
+    try{ const credit=await checkKieKey(); pintar(credit,Date.now(),null); }
+    catch(e){ pintar(cache?cache.credit:null, cache?cache.at:null, e.message||"Tente de novo."); }
+    finally{ if(btn && btn.isConnected){ btn.disabled=false; btn.textContent="↻ Atualizar saldo (grátis)"; } }
+  };
+  const card=h("section",{class:"panel",style:"margin:8px 0;padding:12px","aria-label":"Saldo Suno Kie"},
+    h("h3",{style:"margin:0 0 4px",text:"💳 Saldo Suno (Kie.ai)"}),
+    linha, quando,
+    h("p",{class:"small muted",style:"margin:4px 0",text:"Quando recarregar: abaixo de "+KIE_RECARREGAR_ABAIXO+" créditos (~5 músicas). Recarga a partir de cerca de US$ 5 (≈1.000 créditos, ~83 músicas). Créditos não vencem."}),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:e=>atualizar(e.currentTarget)},"↻ Atualizar saldo (grátis)"),
+      h("a",{href:"https://kie.ai/pricing",target:"_blank",rel:"noopener",class:"chip brass",style:"text-decoration:none;padding:10px 12px"},"Recarregar na Kie ↗")));
+  if(kieKey()) setTimeout(()=>atualizar(null),50);
+  return card;
+}
 function renderMenu(){
   const d=$("#menuDrawer"); if(!d) return;
   if(!S.menu){ d.hidden=true; return; }
@@ -671,6 +711,7 @@ function renderMenu(){
     h("div",{class:"labelbar"},h("h3",{text:"☰ Salas do estúdio"}),
       h("button",{type:"button",class:"icon ghost","aria-label":"Fechar menu",onclick:closeMenu},"✕")),
     h("p",{class:"small muted",text:"Toque numa sala para ir direto. 🔒 pede seu PIN."}),
+    kieSaldoCard(),
     TABS.map(([id,label])=>item(PROTECTED_TABS.has(id)?"🔒":"♪", label, MENU_DESC[id]||"", ()=>{ closeMenu(); go(id); }, S.tab===id)),
     h("div",{class:"menu-sep"}),
     item("📊","Resultados","Origens, parceiros, conversão e comissão 🔒",()=>{ closeMenu(); go("parceiros"); }, S.tab==="parceiros"),
@@ -1045,6 +1086,7 @@ async function kieFetch(path, opts={}, keyOverride){
 async function checkKieKey(keyOverride){
   const data=await kieFetch("https://api.kie.ai/api/v1/chat/credit",{method:"GET"},keyOverride);
   const credit=typeof data==="number" ? data : Number(data?.credit ?? data?.balance ?? data?.credits);
+  if(Number.isFinite(credit)) lsSet("alv.kieSaldo",JSON.stringify({credit,at:Date.now()}));
   return Number.isFinite(credit) ? credit : null;
 }
 function buildKieInput(d){
