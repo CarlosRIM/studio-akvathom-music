@@ -700,6 +700,35 @@ function kieSaldoCard(){
   if(kieKey()) setTimeout(()=>atualizar(null),50);
   return card;
 }
+/* Contagem da nuvem no menu: quantas músicas já estão no Drive.
+   Conta pelo estado conhecido neste aparelho; sincronizar atualiza. */
+function nuvemContagem(){
+  const ativas=(S.musicas||[]).filter(m=>!m.archived);
+  return {
+    nuvem: ativas.filter(m=>m.cloud==="nuvem").length,
+    local: ativas.filter(m=>m.blob&&m.cloud!=="nuvem").length,
+    enviando: ativas.filter(m=>m.cloud==="enviando").length,
+    erro: ativas.filter(m=>m.cloud==="erro").length,
+    total: ativas.length
+  };
+}
+function nuvemCard(){
+  const c=nuvemContagem();
+  const conectado=typeof driveConnected==="function" && driveConnected();
+  const detalhe=c.nuvem+" na nuvem · "+c.local+" só local · "+c.total+" no total neste aparelho"
+    +(c.enviando?" · "+c.enviando+" enviando":"")+(c.erro?" · "+c.erro+" com erro":"")+".";
+  return h("section",{class:"panel",style:"margin:8px 0;padding:12px","aria-label":"Músicas na nuvem"},
+    h("h3",{style:"margin:0 0 4px",text:"☁️ "+c.nuvem+" música"+(c.nuvem===1?"":"s")+" na nuvem"}),
+    h("p",{class:"small",style:"margin:4px 0",text:detalhe}),
+    h("p",{class:"small muted",style:"margin:2px 0",text:conectado
+      ? "Drive conectado ✓ Música nova sobe sozinha; sincronize para atualizar a contagem."
+      : "Drive não conectado neste aparelho. Conecte em Configurações para subir/baixar e atualizar a contagem."}),
+    h("div",{class:"row"},
+      conectado
+        ? h("button",{type:"button",onclick:()=>{ closeMenu(); syncDriveAll(); }},"☁️ Sincronizar agora")
+        : null,
+      h("button",{type:"button",class:conectado?"ghost":"primary",onclick:()=>{ closeMenu(); openCfg(); }},"Abrir nuvem")));
+}
 function renderMenu(){
   const d=$("#menuDrawer"); if(!d) return;
   if(!S.menu){ d.hidden=true; return; }
@@ -713,6 +742,7 @@ function renderMenu(){
       h("button",{type:"button",class:"icon ghost","aria-label":"Fechar menu",onclick:closeMenu},"✕")),
     h("p",{class:"small muted",text:"Toque numa sala para ir direto. 🔒 pede seu PIN."}),
     kieSaldoCard(),
+    nuvemCard(),
     TABS.map(([id,label])=>item(PROTECTED_TABS.has(id)?"🔒":"♪", label, MENU_DESC[id]||"", ()=>{ closeMenu(); go(id); }, S.tab===id)),
     h("div",{class:"menu-sep"}),
     item("📊","Resultados","Origens, parceiros, conversão e comissão 🔒",()=>{ closeMenu(); go("parceiros"); }, S.tab==="parceiros"),
@@ -2387,8 +2417,9 @@ addEventListener("online",()=>{ if(driveConnected()&&!isLocked()) syncDriveAll()
 function drivePanel(){
   const inp=h("input",{type:"text",id:"driveClientId",autocomplete:"off",spellcheck:"false",
     placeholder:"Cole o Client ID (…apps.googleusercontent.com)",value:driveClientId()});
-  const naNuvem=S.musicas.filter(m=>m.cloud==="nuvem").length;
-  const pend=S.musicas.filter(m=>m.blob&&m.cloud!=="nuvem").length;
+  const cont=nuvemContagem();
+  const naNuvem=cont.nuvem;
+  const pend=cont.local;
   return h("div",null,
     h("div",{class:"menu-sep"}),
     h("h3",{text:"☁️ Nuvem Drive privada (grátis)"}),
@@ -2396,7 +2427,7 @@ function drivePanel(){
     h("p",{class:"small",text:"⚠️ Backup primeiro: antes de ligar, faça Catálogo → Backup com áudios. A nuvem é cópia extra."}),
     h("div",{class:"row"},
       h("span",{class:"chip "+(driveConnected()?"ok":""),text:driveConnected()?"☁️ Drive conectado":"Drive não conectado"}),
-      h("span",{class:"chip",text:naNuvem+" na nuvem · "+pend+" só local"})),
+      h("span",{class:"chip",text:"☁️ "+naNuvem+" na nuvem · "+pend+" só local · "+cont.total+" no total"})),
     h("label",{class:"f",for:"driveClientId"},"Client ID do Google (uma vez por aparelho)",inp),
     h("div",{class:"row"},
       h("button",{type:"button",onclick:()=>{
