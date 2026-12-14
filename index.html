@@ -880,6 +880,7 @@ function sentinelaGenerate(){
   const free=confirm("Sentinela gerar esta música?\n\nOK = caminho GRÁTIS primeiro (Kaggle/ACE-Step).\nCancelar = escolher outro caminho, sem gastar ainda.");
   if(free){ sentinelaGo("kaggle"); return; }
   const paid=confirm("Quer ir para o Suno pela Kie.ai (PAGO)?\n\nOK abre a tela paga; lá você ainda confirma o gasto antes de gerar.\nCancelar abre o Manual grátis para copiar e colar.");
+  if(paid && !kieKey()) toast("Falta colar a chave da Kie.ai uma vez só, logo abaixo");
   sentinelaGo(paid?"kie":"manual");
 }
 function sentinelaPanel(){
@@ -954,7 +955,10 @@ function finalStyle(d){
 // Motores: Suno pela Kie.ai (pago, com a chave do Carlos) · Kaggle (grátis, modelo aberto ACE-Step) · Manual (copiar e colar).
 // A chave da Kie fica só neste aparelho (localStorage). Nunca vai no código do site.
 const KIE="https://api.kie.ai/api/v1/jobs";
-const kieKey = () => lsGet("alv.kieKey").trim();
+// Limpa a chave colada: tira "Bearer", aspas e TODOS os espaços/quebras de linha
+// (colar do celular costuma trazer espaço ou quebra no meio e a chave era recusada).
+const cleanKieKey = v => String(v||"").replace(/^\s*Bearer\s+/i,"").replace(/["'“”‘’\s\u200B-\u200D\uFEFF]/g,"");
+const kieKey = () => cleanKieKey(lsGet("alv.kieKey"));
 const JOBS_LS="alv.jobs";
 function loadJobs(){ try{ return JSON.parse(lsGet(JOBS_LS)||"[]"); }catch{ return []; } }
 function saveJobs(){ lsSet(JOBS_LS, JSON.stringify(S.jobs.slice(-40))); }
@@ -1151,6 +1155,9 @@ function seg(options, cur, onpick){
 }
 function roomMusico(root){
   const d=curDraft();
+  // Com letra pronta, o modo certo é Personalizado (usa título+estilo+letra do Carlos).
+  // No Simples o Suno inventaria outra letra e ignoraria a dele.
+  if((d.lyrics||"").trim() && CR.mode==="simples"){ CR.mode="custom"; lsSet("alv.mode","custom"); }
   const setCR=(k,ls)=>v=>{ CR[k]=v; lsSet(ls,v); render(); };
   const wrap=h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 2 · Criar","Criar música","Descreva a ideia ou use a sua letra e toque em Criar música. Cada pedido gera 2 versões, que vão direto para Takes."),
@@ -1175,7 +1182,8 @@ function kieRoom(wrap,d,setCR){
         h("li",{text:"Coloque créditos (a Kie cobra por música gerada; veja o preço no site antes)."}),
         h("li",{text:"Copie a chave (API Key), cole abaixo e toque em Salvar."})),
       h("label",{class:"f",for:"kieKey"},"Chave da Kie.ai",inp),
-      h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>{ const v=inp.value.trim(); if(v.length<16||/\s/.test(v)){ st.className="status err"; st.textContent="A chave parece incompleta. Volte ao site e use o botão de copiar."; return; } if(lsSet("alv.kieKey",v)){ toast("Chave da Kie.ai salva neste aparelho"); render(); } else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; } }},"Salvar chave")), st,
+      h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>{ const v=cleanKieKey(inp.value); if(v.length<16){ st.className="status err"; st.textContent="A chave parece incompleta ("+v.length+" caracteres). Volte a kie.ai/api-key, use o botão de copiar e cole de novo aqui."; return; } if(lsSet("alv.kieKey",v)){ toast("Chave salva ✓ Próximo passo: toque em ✦ Criar música"); render(); } else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; } }},"Salvar chave")), st,
+      h("p",{class:"small muted",text:"Pode colar do jeito que veio: o app tira espaços e quebras de linha sozinho. Depois de salvar, aparece o botão ✦ Criar música."}),
       h("p",{class:"small muted",text:"A chave fica só neste celular. Não vai para o site nem para o GitHub."})));
     return;
   }
@@ -1184,6 +1192,7 @@ function kieRoom(wrap,d,setCR){
   go_.onclick=()=>createSong(st,go_);
   const inst=h("input",{type:"checkbox",id:"f-instr",checked:!!d.instrumental,onchange:e=>{d.instrumental=e.target.checked; saveDraftSoon(); render();}});
   const panel=h("section",{class:"panel"},
+    h("p",{class:"status ok",text:"Chave ligada ✓ Próximo passo: confira título, estilo e letra abaixo e toque em ✦ Criar música. O app pede confirmação antes de gastar."}),
     seg([["simples","Simples"],["custom","Personalizado"]],CR.mode,setCR("mode","alv.mode")));
   if(CR.mode==="simples"){
     panel.append(
