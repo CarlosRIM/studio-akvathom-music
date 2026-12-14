@@ -645,6 +645,7 @@ function requireUnlock(action){
   action(); return true;
 }
 function lockNow(){
+  driveClearToken();
   S.unlocked=false; S.cfg=false; closeMenu();
   if (PROTECTED_TABS.has(S.tab)){ S.tab="musicas"; lsSet("alv.tab",S.tab); }
   render(); toast("🔒 Áreas protegidas bloqueadas");
@@ -758,6 +759,7 @@ function cfgPanel(){
       return h("div",{class:"check",style:"justify-content:space-between"},
         h("span",null,h("b",{text:p.name}),h("span",{class:"small muted",text:" · "+(has?"ligada ✓":p.site)})),
         has?h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ lsSet(p.ls,""); toast("Chave da "+p.name+" apagada"); render(); }},"Apagar"):null); })),
+    drivePanel(),
     h("div",{class:"menu-sep"}),
     h("h3",{text:"🔐 PIN das áreas protegidas"}),
     h("p",{class:"small muted",text:"Catálogo, PRO, Resultados, Configurações/chaves e Backup pedem seu PIN. Trava local neste celular — não é segurança de servidor e não criptografa os dados do navegador."}),
@@ -792,7 +794,7 @@ function renderTabs(){
   }
 }
 function go(tab){
-  const enter=()=>{ S.tab=tab; lsSet("alv.tab",tab); stopAll(); render(); window.scrollTo(0,0);
+  const enter=()=>{ S.cfg=false; S.tab=tab; lsSet("alv.tab",tab); stopAll(); render(); window.scrollTo(0,0);
     /* Músicas reabre o player pausado; outra sala: compacto tocando, segundo plano pausado */
     if(tab==="musicas") reopenPlayerBar(); else { P.barOpen=false; syncPlayerBar(); } };
   if(PROTECTED_TABS.has(tab)) requireUnlock(enter); else enter();
@@ -1642,7 +1644,7 @@ function roomCatalogo(root){
         h("div",{class:"isrc",text:tr.isrc}),
         h("div",{class:"grid"},h("label",{class:"f"},"Título",tit),h("label",{class:"f"},"Artista",art),h("label",{class:"f"},"ISRC",isrcIn)),
         h("div",{class:"row"},h("span",{class:"chip",text:tr.genreSpace}),h("span",{class:"chip mono",text:tr.bpm+" BPM"}),h("span",{class:"chip",text:tr.musicalKey}),h("span",{class:"chip",text:tr.takeLabel}),covInfo),
-        take?h("audio",{controls:true,preload:"none",src:urlFor(take)}):h("p",{class:"small muted",text:"Áudio não está neste aparelho (restaure um backup com áudios)."}),
+        take?h("audio",{controls:true,preload:"none",src:urlFor(take)}):h("p",{class:"small muted",text:"Áudio não está neste aparelho (conecte o Drive em ⚙ Configurações e sincronize, ou restaure um backup com áudios)."}),
         h("details",null,h("summary",{text:"Prompt de capa, estilo e letra"}),
           h("div",{class:"labelbar"},h("span",{class:"small muted",text:"Prompt de capa (3000×3000)"}),h("button",{type:"button",class:"icon",onclick:()=>copy(tr.coverPrompt)},"Copiar")),
           h("div",{class:"copybox",text:tr.coverPrompt}),
@@ -2112,6 +2114,7 @@ function fmtBytes(n){ if(!n) return "0 MB"; if(n<1048576) return Math.max(1,Math
 function seloNuvem(m){
   if(m.cloud==="nuvem") return ["☁️ na nuvem","ok"];
   if(m.cloud==="enviando") return ["⏳ enviando",""];
+  if(m.cloud==="erro") return ["⚠️ erro na nuvem","bad"];
   return ["⚠️ só local","bad"];
 }
 function nextAlvCode(){
@@ -2133,7 +2136,7 @@ function audioDuration(file){
 }
 const MUS_EXT=/\.(mp3|wav|m4a|ogg)$/i;
 async function uploadMusicas(files, asVersionOf){
-  let ok=0;
+  let ok=0; const novas=[];
   for(const file of [...files]){
     if(!MUS_EXT.test(file.name) && !/^audio\//.test(file.type||"")){ toast("“"+file.name+"” não é áudio (MP3, WAV ou M4A)."); continue; }
     toast("Subindo "+file.name+"…");
@@ -2155,13 +2158,269 @@ async function uploadMusicas(files, asVersionOf){
       blob:file, type:file.type||"audio/mpeg", fileName:file.name, size:file.size,
       duration:await audioDuration(file), checksum, cloud:"local", archived:false,
       createdAt:now(), updatedAt:now() };
-    S.musicas.push(rec); await dbPut("musicas",rec); ok++;
+    S.musicas.push(rec); await dbPut("musicas",rec); ok++; novas.push(rec);
     toast("✓ "+rec.code+" V"+version+" — "+rec.title);
   }
   if(ok && S.tab==="musicas") render();
+  if(novas.length && driveConnected() && !isLocked()){
+    toast("☁️ Enviando para o Drive…");
+    (async()=>{ let e=0; for(const m of novas){ try{ await syncMusicaDrive(m); }catch{ e++; } }
+      toast(e?"⚠️ "+e+" música(s) não subiram — Configurações → Sincronizar agora":"☁️ Na nuvem ✓ toca no notebook também");
+      if(S.tab==="musicas") render(); })();
+  }
   return ok;
 }
 let musSaveT; function saveMusSoon(m){ m.updatedAt=now(); clearTimeout(musSaveT); musSaveT=setTimeout(()=>dbPut("musicas",m),400); }
+
+/* ----- NUVEM DRIVE PRIVADA (Fase 1B, 14/12/2026) -----
+   Google Drive da conta do Carlos, escopo mínimo drive.file: o app só
+   enxerga arquivos que ele mesmo criou, pasta sempre privada, nunca
+   link público. Grátis (15 GB da conta), sem cartão/Blaze.
+   Client ID é identificador público (não é senha): fica só neste
+   aparelho, atrás do PIN, fora do backup. Token fica só na memória
+   (some ao recarregar/bloquear), nunca em backup/GitHub.
+   Sobe: áudio + letra.txt + capa + ficha.json por música.
+   Baixa: no notebook, "Sincronizar agora" traz as músicas e toca. */
+const DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file";
+const DRIVE={token:"",exp:0,rootId:"",busy:false,last:"",status:""};
+const driveClientId=()=>lsGet("alv.driveClientId").trim();
+const driveConnected=()=>!!DRIVE.token && Date.now()<DRIVE.exp;
+function driveClearToken(){ DRIVE.token=""; DRIVE.exp=0; DRIVE.rootId=""; }
+function driveSetStatus(t){ DRIVE.status=t; const el=$("#driveStatus"); if(el) el.textContent=t; }
+let gisPromise=null;
+function loadGis(){
+  if(window.google?.accounts?.oauth2) return Promise.resolve();
+  return gisPromise ||= new Promise((res,rej)=>{
+    const s=document.createElement("script");
+    s.src="https://accounts.google.com/gsi/client"; s.async=true;
+    s.onload=()=>window.google?.accounts?.oauth2?res():rej(new Error("gis"));
+    s.onerror=()=>{ gisPromise=null; rej(new Error("gis")); };
+    document.head.append(s);
+  });
+}
+async function connectDrive(){
+  if(isLocked()||!hasPin()){ requireUnlock(()=>connectDrive()); return; }
+  const cid=driveClientId();
+  if(!/\.apps\.googleusercontent\.com$/.test(cid)){
+    driveSetStatus("Falta colar o Client ID do Google (termina em .apps.googleusercontent.com). Veja o passo a passo abaixo.");
+    toast("Cole o Client ID do Drive nas Configurações"); return;
+  }
+  const days=daysSinceBackup();
+  const aviso=(days===null||days>=7)
+    ? "⚠️ BACKUP PRIMEIRO: "+(days===null?"você ainda não fez backup neste aparelho.":"faz "+days+" dias sem backup.")+"\n\nAntes de ligar a nuvem, faça Catálogo → Backup com áudios e guarde o arquivo. A nuvem é cópia extra, não substitui o backup.\n\nJá fez o backup com áudios e quer conectar o Drive mesmo assim?"
+    : "Conectar seu Google Drive privado?\n\nO app só enxerga a pasta que ele mesmo criar (Alvathom Estúdio). Nada fica público. Grátis, sem cartão.\n\nContinuar?";
+  if(!confirm(aviso)){ driveSetStatus("Conexão cancelada. Faça o backup com áudios primeiro (Catálogo → Backup)."); return; }
+  try{
+    driveSetStatus("Abrindo o login do Google… escolha a conta da empresa (studio.alvathom.music@gmail.com).");
+    await loadGis();
+    await new Promise((res,rej)=>{
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:cid, scope:DRIVE_SCOPE,
+        callback:r=>{
+          if(r?.access_token){ DRIVE.token=r.access_token; DRIVE.exp=Date.now()+(Number(r.expires_in)||3600)*1000-60000; res(); }
+          else rej(new Error(r?.error||"login"));
+        },
+        error_callback:e=>rej(new Error(e?.type||"login")),
+      });
+      client.requestAccessToken({prompt:"select_account"});
+    });
+    DRIVE.last=now();
+    driveSetStatus("Drive conectado ✓ Sincronizando suas músicas…");
+    toast("☁️ Drive conectado");
+    await syncDriveAll();
+    if(S.cfg) render();
+  }catch(e){
+    driveClearToken();
+    driveSetStatus("Não deu para conectar ("+(e.message||"erro")+"). Confira: Client ID certo, origem https://carlosrim.github.io liberada no Google Cloud e seu e-mail como usuário de teste. Nada foi enviado.");
+  }
+}
+function disconnectDrive(){
+  if(DRIVE.token && window.google?.accounts?.oauth2?.revoke){
+    try{ google.accounts.oauth2.revoke(DRIVE.token,()=>{}); }catch{}
+  }
+  driveClearToken();
+  driveSetStatus("Drive desconectado neste aparelho. As músicas continuam no Drive e neste aparelho.");
+  toast("Drive desconectado");
+  if(S.cfg) render();
+}
+async function driveFetch(url,opts){
+  const r=await fetch(url,Object.assign({},opts,{headers:Object.assign({Authorization:"Bearer "+DRIVE.token},opts?.headers||{})}));
+  if(r.status===401){ driveClearToken(); throw new Error("sessão do Drive venceu — conecte de novo"); }
+  if(!r.ok){ const t=await r.text().catch(()=> ""); throw new Error("Drive recusou ("+r.status+") "+t.slice(0,140)); }
+  return r;
+}
+const driveJson=async(url,opts)=>(await driveFetch(url,opts)).json();
+async function driveFindFolder(name,parentId){
+  const q=["name='"+name.replace(/'/g,"\\'")+"'","mimeType='application/vnd.google-apps.folder'","trashed=false"];
+  if(parentId) q.push("'"+parentId+"' in parents");
+  const j=await driveJson("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q.join(" and "))+"&fields=files(id,name)&pageSize=10");
+  return j.files?.[0]?.id||"";
+}
+async function driveEnsureFolder(name,parentId,knownId){
+  if(knownId){
+    try{ const j=await driveJson("https://www.googleapis.com/drive/v3/files/"+knownId+"?fields=id,trashed");
+      if(j.id&&!j.trashed) return j.id; }catch{}
+  }
+  const found=await driveFindFolder(name,parentId);
+  if(found) return found;
+  const j=await driveJson("https://www.googleapis.com/drive/v3/files?fields=id",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:parentId?[parentId]:undefined})});
+  return j.id;
+}
+async function driveRoot(){
+  if(!DRIVE.rootId) DRIVE.rootId=await driveEnsureFolder("Alvathom Estúdio","");
+  return DRIVE.rootId;
+}
+/* Upload resumível: serve p/ MP3 e WAV grande. Confere o tamanho no fim. */
+async function driveUpload(blob,meta,existingId){
+  const url="https://www.googleapis.com/upload/drive/v3/files"+(existingId?"/"+existingId:"")+"?uploadType=resumable&fields=id,size,md5Checksum";
+  const start=await driveFetch(url,{
+    method:existingId?"PATCH":"POST",
+    headers:{"Content-Type":"application/json","X-Upload-Content-Type":blob.type||"application/octet-stream","X-Upload-Content-Length":String(blob.size)},
+    body:JSON.stringify(meta)});
+  const session=start.headers.get("Location");
+  if(!session) throw new Error("Drive não abriu o envio");
+  const put=await fetch(session,{method:"PUT",headers:{"Content-Type":blob.type||"application/octet-stream"},body:blob});
+  if(!put.ok) throw new Error("envio falhou ("+put.status+")");
+  const j=await put.json().catch(()=>({}));
+  if(Number(j.size)!==blob.size) throw new Error("tamanho conferido não bateu — tente de novo");
+  return j;
+}
+function driveFicha(m){
+  const {blob,capaBlob,...rest}=m;
+  return {...rest,cloud:"nuvem",app:"Alvathom Estúdio Music",fichaVersion:1};
+}
+async function syncMusicaDrive(m){
+  if(!driveConnected()||isLocked()||!m.blob) return false;
+  m.cloud="enviando"; await dbPut("musicas",m);
+  try{
+    const root=await driveRoot();
+    const pasta=m.code+"-"+(m.title||"sem-titulo").replace(/[\\/:*?"<>|]/g," ").trim().slice(0,60);
+    m.driveFolderId=await driveEnsureFolder(pasta,root,m.driveFolderId);
+    const ext=(MUS_EXT.exec(m.fileName||"")?.[1]||"mp3").toLowerCase();
+    const audio=await driveUpload(m.blob,{
+      name:"audio-V"+m.version+"."+ext,parents:m.driveFileId?undefined:[m.driveFolderId],
+      appProperties:{alvCode:m.code,alvVersion:String(m.version),checksum:(m.checksum||"").slice(0,120)}},m.driveFileId||"");
+    m.driveFileId=audio.id;
+    const letra=new Blob([(m.letra||"")+(m.lrc?"\n\n--- LRC (karaokê) ---\n"+m.lrc:"")],{type:"text/plain;charset=utf-8"});
+    m.driveLetraId=(await driveUpload(letra,{name:"letra.txt",parents:m.driveLetraId?undefined:[m.driveFolderId]},m.driveLetraId||"")).id;
+    if(m.capaBlob){
+      m.driveCapaId=(await driveUpload(m.capaBlob,{name:"capa."+((m.capaBlob.type||"").includes("png")?"png":"jpg"),
+        parents:m.driveCapaId?undefined:[m.driveFolderId]},m.driveCapaId||"")).id;
+    }
+    m.cloud="nuvem"; m.syncAt=now(); m.updatedAt=m.updatedAt||now();
+    const fichaMeta={name:"ficha.json",parents:m.driveFichaId?undefined:[m.driveFolderId],
+      appProperties:{alvCode:m.code,alvVersion:String(m.version)}};
+    const primeiraFicha=!m.driveFichaId;
+    m.driveFichaId=(await driveUpload(new Blob([JSON.stringify(driveFicha(m),null,1)],{type:"application/json"}),fichaMeta,m.driveFichaId||"")).id;
+    if(primeiraFicha) /* regrava a ficha já com o próprio ID, p/ notebook não duplicar */
+      await driveUpload(new Blob([JSON.stringify(driveFicha(m),null,1)],{type:"application/json"}),
+        {name:"ficha.json",appProperties:fichaMeta.appProperties},m.driveFichaId);
+    await dbPut("musicas",m);
+    return true;
+  }catch(e){
+    m.cloud="erro"; m.syncErro=String(e.message||e).slice(0,160); await dbPut("musicas",m);
+    throw e;
+  }
+}
+async function driveDownloadFile(id){
+  const r=await driveFetch("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media");
+  return r.blob();
+}
+/* Baixa o que está na nuvem e não está neste aparelho (notebook). */
+async function downloadDriveMusicas(){
+  let baixadas=0,atualizadas=0;
+  const j=await driveJson("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='ficha.json' and trashed=false")+"&fields=files(id,name,modifiedTime)&pageSize=1000");
+  for(const f of j.files||[]){
+    let ficha; try{ ficha=JSON.parse(await (await driveDownloadFile(f.id)).text()); }catch{ continue; }
+    if(!ficha?.code||!ficha?.driveFileId) continue;
+    let m=S.musicas.find(x=>x.id===ficha.id)
+      ||S.musicas.find(x=>x.code===ficha.code&&x.version===ficha.version&&x.checksum&&x.checksum===ficha.checksum);
+    const remoteNewer=!m||(ficha.updatedAt||"")>(m.updatedAt||"");
+    if(!m){
+      m={...ficha,blob:null,capaBlob:null,cloud:"nuvem"};
+      S.musicas.push(m); baixadas++;
+    }else if(remoteNewer){
+      const keep={blob:m.blob,capaBlob:m.capaBlob};
+      Object.assign(m,ficha,keep); atualizadas++;
+    }
+    if(!m.blob){
+      const b=await driveDownloadFile(ficha.driveFileId);
+      m.blob=new Blob([b],{type:ficha.type||b.type||"audio/mpeg"});
+      m.size=m.blob.size;
+      if(!m.duration) m.duration=await audioDuration(m.blob);
+    }
+    if(!m.capaBlob&&ficha.driveCapaId){
+      try{ m.capaBlob=await driveDownloadFile(ficha.driveCapaId); }catch{}
+    }
+    m.cloud="nuvem"; m.syncAt=m.syncAt||now();
+    await dbPut("musicas",m);
+    const mm=/^ALV-(\d{4})-(\d{4})$/.exec(m.code||"");
+    if(mm){ const k="alv.nextAlv."+mm[1]; lsSet(k,String(Math.max(Number(lsGet(k))||0,Number(mm[2])+1))); }
+  }
+  return {baixadas,atualizadas};
+}
+async function syncDriveAll(){
+  if(DRIVE.busy) return;
+  if(!driveConnected()){ driveSetStatus("Drive não conectado. Toque em Conectar Drive."); return; }
+  if(isLocked()||!hasPin()){ requireUnlock(()=>syncDriveAll()); return; }
+  DRIVE.busy=true;
+  try{
+    driveSetStatus("☁️ Sincronizando: baixando o que falta neste aparelho…");
+    const down=await downloadDriveMusicas();
+    const pend=S.musicas.filter(m=>m.blob&&!m.archived&&(m.cloud!=="nuvem"||(m.updatedAt||"")>(m.syncAt||"")));
+    let enviadas=0,erros=0;
+    for(const m of pend){
+      driveSetStatus("☁️ Enviando "+m.code+" — "+m.title+" ("+(enviadas+erros+1)+"/"+pend.length+")… não feche o app.");
+      try{ if(await syncMusicaDrive(m)) enviadas++; }catch{ erros++; }
+    }
+    DRIVE.last=now();
+    driveSetStatus("☁️ Pronto: "+enviadas+" enviada(s), "+down.baixadas+" baixada(s), "+down.atualizadas+" atualizada(s)"+(erros?", "+erros+" com erro (veja o selo ⚠️ e toque Sincronizar de novo)":"")+". Conferido em "+new Date().toLocaleString("pt-BR")+".");
+    toast(erros?"⚠️ Sincronizou com "+erros+" erro(s)":"☁️ Nuvem sincronizada");
+    if(S.tab==="musicas") render();
+  }catch(e){
+    driveSetStatus("⚠️ Não deu para sincronizar: "+(e.message||"erro")+". Suas músicas locais estão intactas; tente de novo com internet.");
+  }finally{ DRIVE.busy=false; }
+}
+addEventListener("online",()=>{ if(driveConnected()&&!isLocked()) syncDriveAll(); });
+function drivePanel(){
+  const inp=h("input",{type:"text",id:"driveClientId",autocomplete:"off",spellcheck:"false",
+    placeholder:"Cole o Client ID (…apps.googleusercontent.com)",value:driveClientId()});
+  const naNuvem=S.musicas.filter(m=>m.cloud==="nuvem").length;
+  const pend=S.musicas.filter(m=>m.blob&&m.cloud!=="nuvem").length;
+  return h("div",null,
+    h("div",{class:"menu-sep"}),
+    h("h3",{text:"☁️ Nuvem Drive privada (grátis)"}),
+    h("p",{class:"small muted",text:"Suas músicas sobem para a pasta privada “Alvathom Estúdio” no seu Google Drive e baixam no notebook pelo mesmo app — toca sem o celular, tipo Spotify. Escopo mínimo: o app só enxerga o que ele mesmo criou. Nada público, sem custo, sem cartão."}),
+    h("p",{class:"small",text:"⚠️ Backup primeiro: antes de ligar, faça Catálogo → Backup com áudios. A nuvem é cópia extra."}),
+    h("div",{class:"row"},
+      h("span",{class:"chip "+(driveConnected()?"ok":""),text:driveConnected()?"☁️ Drive conectado":"Drive não conectado"}),
+      h("span",{class:"chip",text:naNuvem+" na nuvem · "+pend+" só local"})),
+    h("label",{class:"f",for:"driveClientId"},"Client ID do Google (uma vez por aparelho)",inp),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>{
+        const v=inp.value.trim();
+        if(!/\.apps\.googleusercontent\.com$/.test(v)){ driveSetStatus("Esse código não parece um Client ID (termina em .apps.googleusercontent.com)."); return; }
+        lsSet("alv.driveClientId",v); driveSetStatus("Client ID salvo neste aparelho ✓ Agora toque em Conectar Drive."); toast("Client ID salvo");
+      }},"Salvar Client ID"),
+      driveConnected()
+        ? h("button",{type:"button",class:"primary",onclick:()=>syncDriveAll()},"☁️ Sincronizar agora")
+        : h("button",{type:"button",class:"primary",onclick:()=>connectDrive()},"☁️ Conectar Drive"),
+      driveConnected()?h("button",{type:"button",class:"ghost danger",onclick:disconnectDrive},"Desconectar"):null),
+    h("p",{class:"small muted",id:"driveStatus",text:DRIVE.status||(driveConnected()?"Conectado. Música nova sobe sozinha; no notebook, conecte e toque Sincronizar agora.":"Sem Client ID ainda? Siga o passo a passo abaixo (grátis, 5 min, uma vez só).")}),
+    h("details",null,h("summary",{text:"Passo a passo: criar o Client ID grátis (uma vez só)"}),
+      h("ol",{class:"small muted",style:"padding-left:20px;line-height:1.7"},
+        h("li",{text:"No notebook, entre em console.cloud.google.com com studio.alvathom.music@gmail.com. Se pedir cartão/faturamento, PARE e avise — não precisa."}),
+        h("li",{text:"Crie um projeto chamado Alvathom Estudio (grátis)."}),
+        h("li",{text:"APIs e serviços → Biblioteca → Google Drive API → Ativar."}),
+        h("li",{text:"Tela de consentimento OAuth → Externo → nome Alvathom Estúdio, seu e-mail de contato → Salvar. Em Usuários de teste, adicione studio.alvathom.music@gmail.com."}),
+        h("li",{text:"Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web → nome App Estúdio."}),
+        h("li",{text:"Origens JavaScript autorizadas: adicione https://carlosrim.github.io → Criar."}),
+        h("li",{text:"Copie o Client ID, cole aqui em cima, Salvar → Conectar Drive → escolha a conta da empresa."}),
+        h("li",{text:"No notebook: abra o mesmo app, crie seu PIN, cole o mesmo Client ID, conecte a mesma conta e Sincronizar agora. As músicas baixam e tocam lá."}))));
+}
+
 
 /* ----- player fixo ----- */
 const P={ queue:[], idx:-1, repeat:lsGet("alv.pRepeat")||"off", shuffle:lsGet("alv.pShuffle")==="1",
@@ -2343,13 +2602,18 @@ function musFiltradas(){
 }
 function roomMusicas(root){
   const wrap=h("div",{class:"wrap",style:"gap:16px"},
-    head("Sala · Músicas","Todas as suas músicas, num lugar só","Suba MP3, WAV ou M4A. Cada música ganha código ALV, ficha com letra e capa, e toca offline neste aparelho. A cópia na nuvem (Drive) entra na próxima fase."));
+    head("Sala · Músicas","Todas as suas músicas, num lugar só","Suba MP3, WAV ou M4A. Cada música ganha código ALV, ficha com letra e capa, toca offline aqui e, com o Drive conectado (⚙ Configurações 🔒), sobe para sua nuvem privada e toca no notebook também."));
   const fileIn=h("input",{type:"file",accept:"audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg,.mp3,.wav,.m4a,.ogg",multiple:true,hidden:true,
     onchange:e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) uploadMusicas(fs); }});
   const drop=h("section",{class:"panel dropzone"},
     h("button",{type:"button",class:"primary big",onclick:()=>fileIn.click()},"＋ Subir música"), fileIn,
     h("p",{class:"small muted",text:"Pode escolher várias de uma vez. No computador, também dá para arrastar os arquivos para cá. Próximo código livre: "+(()=>{const a=new Date().getFullYear();let n=Math.max(a===2026?30:1,Number(lsGet("alv.nextAlv."+a))||0);for(const m of S.musicas){const mm=new RegExp("^ALV-"+a+"-(\\d{4})$").exec(m.code||"");if(mm)n=Math.max(n,Number(mm[1])+1);}return "ALV-"+a+"-"+String(n).padStart(4,"0");})()+"."}),
-    h("p",{class:"small muted",id:"musStorage",text:"Calculando espaço do acervo…"}));
+    h("p",{class:"small muted",id:"musStorage",text:"Calculando espaço do acervo…"}),
+    h("div",{class:"row"},
+      h("span",{class:"chip "+(driveConnected()?"ok":""),text:driveConnected()?"☁️ Drive conectado — música nova sobe sozinha":"☁️ Drive não conectado"}),
+      driveConnected()
+        ? h("button",{type:"button",onclick:()=>syncDriveAll()},"☁️ Sincronizar agora")
+        : h("button",{type:"button",onclick:openCfg},"Ligar nuvem Drive 🔒")));
   drop.addEventListener("dragover",e=>{ e.preventDefault(); drop.classList.add("drag"); });
   drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
   drop.addEventListener("drop",e=>{ e.preventDefault(); drop.classList.remove("drag");
@@ -2522,7 +2786,7 @@ function musCard(m,list){
         h("span",{class:"chip mono",text:fmt(m.duration||0)}),
         h("span",{class:"chip mono",text:fmtBytes(m.size||0)}),
         m.archived?h("span",{class:"chip bad",text:"arquivada"}):null),
-      m.blob?playBtn:h("p",{class:"small muted",text:"Áudio não está neste aparelho (restaure um backup com áudios)."}),
+      m.blob?playBtn:h("p",{class:"small muted",text:"Áudio não está neste aparelho (conecte o Drive em ⚙ Configurações e sincronize, ou restaure um backup com áudios)."}),
       m.lrc?h("p",{class:"small muted",text:"🎤 Letra sincronizada (LRC) pronta para karaokê"}):null,
       h("details",null,h("summary",{text:"Ficha: letra, estilo, direitos"}),
         h("div",{class:"row"},capaIaBtn(),capaGratisBtn(),
