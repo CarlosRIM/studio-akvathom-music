@@ -955,9 +955,15 @@ function finalStyle(d){
 // Motores: Suno pela Kie.ai (pago, com a chave do Carlos) · Kaggle (grátis, modelo aberto ACE-Step) · Manual (copiar e colar).
 // A chave da Kie fica só neste aparelho (localStorage). Nunca vai no código do site.
 const KIE="https://api.kie.ai/api/v1/jobs";
-// Limpa a chave colada: tira "Bearer", aspas e TODOS os espaços/quebras de linha
-// (colar do celular costuma trazer espaço ou quebra no meio e a chave era recusada).
-const cleanKieKey = v => String(v||"").replace(/^\s*Bearer\s+/i,"").replace(/["'“”‘’\s\u200B-\u200D\uFEFF]/g,"");
+// Limpa SÓ o enfeite de colar: "Authorization:", "Bearer", aspas nas pontas,
+// espaços/quebras e caracteres invisíveis. Nunca corta nem altera o miolo da chave.
+const cleanKieKey = v => {
+  let s=String(v||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
+  s=s.replace(/^authorization\s*:\s*/i,"");
+  while(/^bearer\s+/i.test(s)) s=s.replace(/^bearer\s+/i,"").trim();
+  s=s.replace(/^["'“”‘’]+|["'“”‘’]+$/g,"");
+  return s.replace(/\s+/g,"");
+};
 const kieKey = () => cleanKieKey(lsGet("alv.kieKey"));
 const JOBS_LS="alv.jobs";
 function loadJobs(){ try{ return JSON.parse(lsGet(JOBS_LS)||"[]"); }catch{ return []; } }
@@ -1020,10 +1026,14 @@ function kieErr(code,msg){
     code===422 || code===400 ? "A Kie.ai não aceitou o pedido"+detail+". Confira título, estilo e letra." :
     "A Kie.ai respondeu com erro"+detail+".";
 }
-async function kieFetch(path, opts, keyOverride){
+async function kieFetch(path, opts={}, keyOverride){
   const key=cleanKieKey(keyOverride||kieKey());
   const url=/^https:\/\//.test(path) ? path : KIE+path;
-  let r; try{ r=await fetch(url,Object.assign({headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"}},opts)); }
+  // Docs Kie: GET leva SÓ Authorization: Bearer <chave> (sem Content-Type).
+  // Content-Type: application/json só quando há corpo (POST de criar música).
+  const headers={"Authorization":"Bearer "+key};
+  if(opts.body!=null) headers["Content-Type"]="application/json";
+  let r; try{ r=await fetch(url,{...opts,headers,credentials:"omit",cache:"no-store"}); }
   catch{ throw Object.assign(new Error("Sem conexão com a Kie.ai. Confira a internet. Se continuar, a Kie pode não aceitar pedidos direto do navegador; use o modo Manual."),{code:"network"}); }
   let j=null; try{ j=await r.json(); }catch{}
   const code = Number(j?.code ?? r.status);
@@ -1187,7 +1197,7 @@ function kieRoom(wrap,d,setCR){
     wrap.append(lockedPanel("Chave da Kie.ai")); return;
   }
   if(!kieKey()){
-    const inp=h("input",{type:"password",id:"kieKey",autocomplete:"off",placeholder:"Cole aqui a chave da Kie.ai"});
+    const inp=h("input",{type:"password",id:"kieKey",name:"kie-api-key",autocomplete:"new-password",autocapitalize:"none",autocorrect:"off",spellcheck:"false",placeholder:"Cole aqui a chave da Kie.ai"});
     const st=h("div",{class:"status"});
     wrap.append(h("section",{class:"panel cfg"},
       h("h3",{text:"Ligar o Suno (uma vez só)"}),
@@ -1196,7 +1206,7 @@ function kieRoom(wrap,d,setCR){
         h("li",{text:"Coloque créditos (a Kie cobra por música gerada; veja o preço no site antes)."}),
         h("li",{text:"Copie a chave (API Key), cole abaixo e toque em Salvar."})),
       h("label",{class:"f",for:"kieKey"},"Chave da Kie.ai",inp),
-      h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:async e=>{ const btn=e.currentTarget; const v=cleanKieKey(inp.value); if(v.length<16){ st.className="status err"; st.textContent="A chave parece incompleta ("+v.length+" caracteres). Volte a kie.ai/api-key, use o botão de copiar e cole de novo aqui."; return; } btn.disabled=true; btn.textContent="Testando chave (grátis)…"; st.className="status"; st.textContent="Conferindo a chave e os créditos na Kie.ai, sem gerar música…"; try{ const credit=await checkKieKey(v); if(!lsSet("alv.kieKey",v)) throw new Error("Este navegador não deixou salvar."); toast("Chave aceita ✓"+(credit==null?"":" Saldo: "+credit+" créditos")+" Toque em ✦ Criar música"); render(); }catch(err){ if(err.code==="network"){ if(lsSet("alv.kieKey",v)){ st.className="status err"; st.textContent="Chave salva, mas não deu para testar agora (sem conexão). Toque em Testar chave quando a internet voltar."; setTimeout(render,1200); } else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; } } else { st.className="status err"; st.textContent=err.message+" A chave NÃO foi salva."; } } finally{ btn.disabled=false; btn.textContent="Salvar e testar chave"; } }},"Salvar e testar chave")), st,
+      h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:async e=>{ const btn=e.currentTarget; const v=cleanKieKey(inp.value); if(/[•·*]{3,}/.test(inp.value)){ st.className="status err"; st.textContent="Você colou a chave escondida (com pontinhos), não a chave inteira. A Kie só mostra a chave inteira uma vez, ao criar: crie uma nova em kie.ai/api-key, toque em copiar na hora e cole aqui."; return; } if(v.length<16){ st.className="status err"; st.textContent="A chave parece incompleta ("+v.length+" caracteres). Volte a kie.ai/api-key, use o botão de copiar e cole de novo aqui."; return; } btn.disabled=true; btn.textContent="Testando chave (grátis)…"; st.className="status"; st.textContent="Conferindo a chave e os créditos na Kie.ai, sem gerar música…"; try{ const credit=await checkKieKey(v); if(!lsSet("alv.kieKey",v)) throw new Error("Este navegador não deixou salvar."); toast("Chave aceita ✓"+(credit==null?"":" Saldo: "+credit+" créditos")+" Toque em ✦ Criar música"); render(); }catch(err){ if(err.code==="network"){ if(lsSet("alv.kieKey",v)){ st.className="status err"; st.textContent="Chave salva, mas não deu para testar agora (sem conexão). Toque em Testar chave quando a internet voltar."; setTimeout(render,1200); } else { st.className="status err"; st.textContent="Este navegador não deixou salvar."; } } else { st.className="status err"; st.textContent=err.message+" A chave NÃO foi salva."; } } finally{ btn.disabled=false; btn.textContent="Salvar e testar chave"; } }},"Salvar e testar chave")), st,
       h("p",{class:"small muted",text:"Pode colar do jeito que veio: o app tira espaços e quebras de linha sozinho. Depois de salvar, aparece o botão ✦ Criar música."}),
       h("p",{class:"small muted",text:"A chave fica só neste celular. Não vai para o site nem para o GitHub."})));
     return;
