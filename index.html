@@ -313,7 +313,194 @@ const VOCALS = {
   coral_groove:["Coral groove","group chorus and collective vocal groove, singalong energy"],
   instrumental_apenas:["Só instrumental","pure instrumental arrangement, no vocals, full band groove"],
 };
-const GENRES = ["Samba Rock","Pagode","MPB","Sertanejo","Rock","Samba","Forró","Gospel","Latino / Salsa","Funk / Soul","Bossa Nova","Pop"];
+
+/* ---------- todos os ritmos/estilos p/ escolher no Criar ---------- */
+const RITMOS=[
+["Sertanejo e sofrência",[
+["Sertanejo raiz","Brazilian sertanejo raiz, viola caipira, acoustic guitar, accordion, rustic duo harmonies, heartfelt storytelling",92],
+["Sertanejo romântico antigo","old Brazilian sertanejo romantico, acoustic guitar, keyboards, saxophone, emotional male vocal, nostalgic ballad",84],
+["Sertanejo universitário","Brazilian sertanejo universitario, acoustic guitar, accordion, pop drums, catchy singalong chorus, party energy",128],
+["Sertanejo sofrência","Brazilian sertanejo sofrencia, emotional vocal, acoustic guitar, piano, accordion, dramatic heartbreak chorus",86],
+["Arrocha","Brazilian arrocha, romantic keyboard, electric guitar bends, sofrencia vocal, danceable groove",92],
+["Arrocha funk","Brazilian arrocha funk, romantic melody over funk beat, deep bass, keyboard, catchy chorus",130],
+["Modão","Brazilian modao sertanejo, viola caipira, duo harmonies, rustic bar atmosphere, nostalgic",90],
+["Country brasileiro","Brazilian country, twang guitar, fiddle, steel guitar, road groove, duo harmonies",112],
+["Country americano","American country, telecaster guitar, fiddle, pedal steel, storytelling vocal",108],
+["Bluegrass","bluegrass, banjo, mandolin, fiddle, upright bass, fast acoustic picking",140]]],
+["Forró e Nordeste",[
+["Forró pé de serra","Brazilian forro pe de serra, accordion, zabumba, triangle, lively dance groove",140],
+["Forró universitário","Brazilian forro universitario, accordion, electric guitar, pop drums, romantic chorus",132],
+["Forró eletrônico","Brazilian forro eletronico, accordion synth, electronic drums, heavy bass, party chorus",140],
+["Piseiro","Brazilian piseiro, keyboard accordion riff, electronic beat, deep bass, viral dance chorus",140],
+["Pisadinha","Brazilian pisadinha, keyboard melody, electronic forro beat, romantic vocal",135],
+["Xote","Brazilian xote, accordion, zabumba, triangle, gentle swaying dance rhythm",96],
+["Baião","Brazilian baiao, accordion, zabumba, triangle, northeastern groove",120],
+["Xaxado","Brazilian xaxado, accordion, zabumba, percussive northeastern rhythm",126],
+["Coco","Brazilian coco nordestino, ganzas, pandeiro, call and response vocals, folk percussion",130],
+["Maracatu","Brazilian maracatu, alfaia drums, gongue bell, powerful carnival percussion, chant vocals",110],
+["Frevo","Brazilian frevo, brass band, fast carnival rhythm, saxophones trumpets trombones",160],
+["Ciranda","Brazilian ciranda, folk percussion, flute, collective circle dance vocals",100],
+["Brega nordestino","Brazilian brega nordestino, romantic keyboards, electric guitar, emotional vocal",92],
+["Brega eletrônico","Brazilian brega eletronico, synth keyboards, electronic beat, romantic sofrencia vocal",120],
+["Tecnobrega","Brazilian tecnobrega, electronic synths, drum machine, romantic brega melody, party energy",132],
+["Carimbó","Brazilian carimbo, curimbo drums, maracas, flute, Amazon folk groove",118],
+["Lambada","Brazilian lambada, electric guitar, keyboards, tropical dance groove",124],
+["Axé","Brazilian axe music, trio eletrico, percussion, brass, carnival party chorus",138],
+["Axé retrô","retro Brazilian axe, 90s carnival percussion, keyboards, joyful group chorus",132],
+["Pagodão baiano","Brazilian pagodao baiano, swing percussion, cavaquinho, party chant chorus",140],
+["Arrochadeira","Brazilian arrochadeira, arrocha melody with pagode swing percussion, dance chorus",132]]],
+["Samba e pagode",[
+["Samba tradicional","traditional Brazilian samba, cavaquinho, pandeiro, surdo, tamborim, cuica, joyful chorus",100],
+["Samba de roda","Brazilian samba de roda, viola, pandeiro, atabaque, call and response",96],
+["Samba-enredo","Brazilian samba enredo, samba school bateria, surdos, repinique, tamborim, epic carnival chorus",145],
+["Samba rock","Brazilian samba rock, swinging clean guitar, groovy bass, tamborim, cuica, horn stabs, danceable",96],
+["Samba funk","Brazilian samba funk, funk guitar, bass groove, samba percussion, horn section",104],
+["Samba soul","Brazilian samba soul, soulful vocal, Rhodes piano, samba percussion, warm groove",92],
+["Pagode romântico","Brazilian pagode romantico, cavaquinho, tantan, reco-reco, romantic vocal, singalong chorus",92],
+["Pagode anos 90","90s Brazilian pagode, cavaquinho, banjo, tantan, pandeiro, nostalgic romantic chorus",96],
+["Pagode moderno","modern Brazilian pagode, pop production, cavaquinho, tantan, catchy romantic hook",100],
+["Partido alto","Brazilian partido alto samba, improvised verses, pandeiro, cavaquinho, playful chorus",104],
+["Choro","Brazilian choro, seven-string guitar, cavaquinho, mandolin, clarinet, virtuoso instrumental",120],
+["Bossa nova","Brazilian bossa nova, nylon guitar, soft drums brushes, upright bass, intimate vocal",84],
+["MPB","Brazilian MPB, acoustic guitar, piano, sophisticated harmony, poetic vocal",88],
+["MPB pop","Brazilian MPB pop, acoustic guitar, modern pop drums, melodic chorus",98],
+["Tropicália","Brazilian tropicalia, psychedelic guitar, bossa and rock fusion, experimental arrangement",104],
+["Jovem Guarda","Brazilian Jovem Guarda, 60s rock and roll, electric guitar, organ, romantic pop chorus",118]]],
+["Funk, baile e urbano",[
+["Funk carioca","Brazilian funk carioca, tamborzao beat, heavy bass, chant vocals, baile energy",130],
+["Funk 150 BPM","Brazilian funk 150 bpm, fast tamborzao, heavy bass, aggressive chant hook",150],
+["Funk melody","Brazilian funk melody, melodic romantic vocal over funk beat, keyboards",128],
+["Funk ostentação","Brazilian funk ostentacao, luxury theme, melodic flow, deep bass, catchy hook",132],
+["Funk consciente","Brazilian funk consciente, storytelling flow, emotional piano, funk beat",130],
+["Trap brasileiro","Brazilian trap, 808 bass, hi-hat rolls, dark piano, melodic autotune flow",140],
+["Trap funk","Brazilian trap funk, trap 808 with funk tamborzao, melodic flow",140],
+["Boombap","boom bap hip hop, sampled drums, vinyl crackle, jazzy loop, conscious rap flow",90],
+["Hip hop brasileiro","Brazilian hip hop, boom bap beat, bass, scratch, strong rap verses and chorus",92],
+["Rap acústico","acoustic rap, nylon guitar, soft percussion, emotional storytelling flow",86],
+["Drill","drill beat, sliding 808 bass, dark piano, tense hi-hats, aggressive flow",142],
+["Grime","grime, electronic square bass, fast drums, energetic rap flow",140],
+["R&B brasileiro","Brazilian R&B, smooth Rhodes, deep bass, soulful melodic vocal, modern drums",86],
+["Soul brasileiro","Brazilian soul, warm horns, Rhodes, groovy bass, expressive vocal",96],
+["Disco funk","disco funk, string section, funk guitar, four on floor drums, groovy bass",118],
+["Boogie","Brazilian boogie, synth bass, electric piano, disco groove, joyful chorus",112]]],
+["Rock e pop",[
+["Rock nacional","Brazilian rock nacional, electric guitars, bass, live drums, anthemic chorus",124],
+["Rock clássico","classic rock, electric guitar riffs, Hammond organ, live drums, powerful vocal",118],
+["Hard rock","hard rock, distorted guitars, powerful drums, soaring vocal chorus",132],
+["Heavy metal","heavy metal, fast distorted guitars, double bass drums, powerful vocal",150],
+["Punk rock","punk rock, fast guitars, energetic drums, shouted chorus",168],
+["Pop punk","pop punk, catchy guitar riffs, fast drums, youthful melodic chorus",160],
+["Indie rock","indie rock, jangly guitars, melodic bass, atmospheric production",112],
+["Rock alternativo","alternative rock, dynamic guitars, emotional vocal, big chorus",118],
+["Grunge","grunge, heavy distorted guitars, raw vocal, dynamic quiet loud arrangement",108],
+["Blues rock","blues rock, electric guitar solos, Hammond organ, shuffle drums",104],
+["Pop brasileiro","Brazilian pop, modern drums, synth, acoustic guitar, catchy melodic chorus",104],
+["Pop romântico","romantic pop ballad, piano, strings, emotional vocal, big chorus",78],
+["Pop acústico","acoustic pop, fingerpicked guitar, soft percussion, intimate vocal",92],
+["Balada romântica","romantic ballad, piano, strings, emotional vocal, dramatic chorus",76],
+["Synth pop","synth pop, analog synthesizers, electronic drums, catchy melodic hook",116],
+["Dance pop","dance pop, electronic beat, synth bass, euphoric chorus",124]]],
+["Eletrônica e dance",[
+["House","house music, four on floor kick, piano chords, groovy bassline, vocal chops",124],
+["Deep house","deep house, warm bass, Rhodes chords, smooth groove, soulful vocal",122],
+["Tech house","tech house, rolling bassline, percussive groove, minimal vocal hook",126],
+["Techno","techno, driving kick, hypnotic synths, industrial groove",130],
+["Trance","trance, uplifting synths, arpeggios, euphoric breakdown and drop",138],
+["EDM festival","EDM festival, big synth drop, festival drums, euphoric vocal hook",128],
+["Dubstep","dubstep, heavy wobble bass, half time drums, aggressive synth drop",140],
+["Drum and bass","drum and bass, fast breakbeats, deep sub bass, atmospheric pads",174],
+["Lo-fi hip hop","lo-fi hip hop, dusty drums, vinyl crackle, jazzy piano loop, relaxed mood",78],
+["Chillwave","chillwave, dreamy synths, soft electronic drums, nostalgic vocal",96],
+["Reggaeton","reggaeton, dembow rhythm, deep bass, synth hook, Spanish party vocal",94],
+["Dembow","dembow, Dominican dembow beat, heavy bass, chant hook",112],
+["Afrobeat","afrobeat, syncopated percussion, groovy bass, horns, joyful chorus",108],
+["Amapiano","amapiano, log drum bass, shakers, jazzy piano chords, dance groove",112]]],
+["Gospel e louvor",[
+["Louvor congregacional","Brazilian congregational worship, piano, acoustic guitar, choir chorus, uplifting",76],
+["Gospel pentecostal","Brazilian pentecostal gospel, powerful vocal, piano, organ, choir, emotional climax",82],
+["Worship moderno","modern worship, ambient electric guitar, piano, pads, anthemic choir chorus",72],
+["Corinho de fogo","Brazilian corinho de fogo, fast accordion and guitar, joyful pentecostal chorus, handclaps",132],
+["Gospel sertanejo","Brazilian gospel sertanejo, viola, accordion, worship lyrics, duo harmonies",96],
+["Gospel pagode","Brazilian gospel pagode, cavaquinho, tantan, joyful worship chorus",98],
+["Black gospel","black gospel, Hammond organ, choir harmonies, soulful lead vocal, claps",96],
+["Hino tradicional","traditional hymn, piano, organ, four part choir, reverent",72]]],
+["Regional e folclore",[
+["Moda de viola","Brazilian moda de viola, viola caipira fingerpicking, duo harmonies, rural storytelling",88],
+["Catira","Brazilian catira, viola caipira, handclaps, foot stomps, folk duo vocals",120],
+["Guarânia","Brazilian guarania, acoustic guitar, accordion, melancholic romantic vocal",76],
+["Rasqueado","Brazilian rasqueado, viola de cocho, regional percussion, lively folk groove",126],
+["Chamamé","chamame, accordion, acoustic guitar, regional southern groove",118],
+["Vaneira","Brazilian vaneira gaucha, accordion, guitar, dance rhythm",132],
+["Milonga gaúcha","gaucho milonga, acoustic guitar, accordion, melancholic southern vocal",84],
+["Fandango gaúcho","gaucho fandango, accordion, guitar, lively dance rhythm",136],
+["Boi bumbá","Brazilian boi bumba, Amazon drums, toada chant, folk percussion",116],
+["Toada","Brazilian toada, acoustic guitar, folk percussion, poetic vocal",92],
+["Capoeira","Brazilian capoeira, berimbau, atabaque, pandeiro, call and response chant",108],
+["Afoxé","Brazilian afoxe, ijexa rhythm, agogo, shekere, chant vocals",104],
+["Ijexá","Brazilian ijexa, agogo bell pattern, percussion, melodic vocal",98],
+["Candomblé / atabaques","Brazilian atabaque percussion, agogo, chant vocals, ancestral rhythm",112]]],
+["Jazz, blues e soul",[
+["Jazz tradicional","traditional jazz, trumpet, clarinet, trombone, banjo, upright bass, swing drums",132],
+["Swing / big band","big band swing, brass section, saxophones, walking bass, ride cymbal",150],
+["Bebop","bebop jazz, fast saxophone, piano comping, walking bass, ride cymbal",180],
+["Jazz fusion","jazz fusion, electric piano, fretless bass, complex drums, guitar solos",112],
+["Smooth jazz","smooth jazz, soprano saxophone, Rhodes, soft drums, romantic mood",92],
+["Blues tradicional","traditional blues, acoustic guitar, harmonica, twelve bar shuffle",92],
+["Blues elétrico","electric blues, guitar solos, Hammond organ, shuffle drums, gritty vocal",104],
+["Soul clássico","classic soul, horns, Hammond organ, groovy bass, expressive vocal",98],
+["Motown","Motown soul, tambourine, melodic bass, horns, joyful group chorus",116],
+["Funk americano","American funk, slap bass, wah guitar, horns, tight drums",108]]],
+["Latino e internacional",[
+["Salsa","salsa, piano montuno, congas, timbales, brass section, Spanish vocal",180],
+["Merengue","merengue, tambora, guira, accordion, fast dance groove",140],
+["Bachata","bachata, requinto guitar, bongos, guira, romantic Spanish vocal",128],
+["Bolero","bolero, nylon guitar, piano, strings, romantic Spanish vocal",72],
+["Tango","tango, bandoneon, violin, piano, dramatic rhythm",120],
+["Mariachi","mariachi, trumpets, violins, guitarron, vihuela, powerful vocal",112],
+["Reggae","reggae, offbeat guitar, deep bass, organ bubble, relaxed vocal",76],
+["Dancehall","dancehall, digital riddim, deep bass, energetic chant vocal",104],
+["Ska","ska, offbeat guitar, horns, walking bass, upbeat drums",132],
+["K-pop","K-pop, polished electronic production, catchy hook, dynamic vocal arrangement",118],
+["J-pop","J-pop, bright synths, electric guitar, catchy melodic chorus",124]]],
+["Instrumental e clima",[
+["Instrumental acústico","acoustic instrumental, fingerpicked guitar, piano, soft percussion, no vocals",88],
+["Piano solo","solo piano, emotional melody, dynamic expression, no vocals",72],
+["Orquestral cinematográfico","cinematic orchestral, strings, brass, choir, epic percussion, no lead vocal",84],
+["Lo-fi instrumental","lo-fi instrumental, dusty drums, jazzy piano, vinyl crackle, no vocals",76],
+["Ambient","ambient music, warm pads, sparse piano, spacious reverb, no vocals",64],
+["Meditativo","meditative music, soft piano, pads, gentle bells, calm atmosphere",60]]]
+];
+const GENRES=RITMOS.flatMap(g=>g[1].map(r=>r[0]));
+function rhythmPicker(){
+  const d=curDraft();
+  const busca=h("input",{type:"search",placeholder:"🔎 Buscar ritmo: arrocha, pagode, funk…","aria-label":"Buscar ritmo ou estilo"});
+  const sel=h("select",{"aria-label":"Todos os ritmos e estilos",size:"1"});
+  const info=h("p",{class:"small muted",text:"Escolha um ritmo: ele preenche o estilo da música e sugere o BPM. Depois você pode ajustar o texto."});
+  function montar(q){
+    q=(q||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    sel.innerHTML="";
+    let total=0;
+    for(const [grupo,itens] of RITMOS){
+      const filtrados=itens.filter(r=>!q || (grupo+" "+r[0]).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q));
+      if(!filtrados.length) continue;
+      const og=document.createElement("optgroup"); og.label=grupo;
+      for(const r of filtrados){ const o=document.createElement("option"); o.value=r[0]; o.textContent=r[0]+" · "+r[2]+" BPM"; o.selected=d.genreSpace===r[0]; og.append(o); total++; }
+      sel.append(og);
+    }
+    if(!total){ const o=document.createElement("option"); o.textContent="Nenhum ritmo encontrado"; sel.append(o); }
+    info.textContent=total+" ritmos e estilos disponíveis. Escolha um: ele preenche o estilo da música e sugere o BPM.";
+  }
+  busca.oninput=()=>montar(busca.value);
+  sel.onchange=()=>{
+    const r=RITMOS.flatMap(g=>g[1]).find(x=>x[0]===sel.value); if(!r) return;
+    d.genreSpace=r[0]; d.stylePrompt=r[1]+", "+r[2]+" BPM"; d.bpm=r[2]; saveDraftSoon();
+    toast("Ritmo escolhido: "+r[0]); render();
+  };
+  montar("");
+  return h("section",{class:"panel",style:"padding:12px","aria-label":"Escolher ritmo ou estilo"},
+    h("h3",{style:"margin:0 0 8px",text:"🎵 Ritmo / estilo da música"}),busca,sel,info);
+}
+
 const KEYS = ["C Maior","D Maior","E Maior","F Maior","G Maior","A Maior","B♭ Maior","A menor","D menor","E menor","G menor","C menor"];
 
 /* ---------- IndexedDB ---------- */
@@ -1259,7 +1446,8 @@ function roomMusico(root){
   const setCR=(k,ls)=>v=>{ CR[k]=v; lsSet(ls,v); render(); };
   const wrap=h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 2 · Criar","Criar música","Descreva a ideia ou use a sua letra e toque em Criar música. Cada pedido gera 2 versões, que vão direto para Takes."),
-    seg([["kie","Suno (Kie.ai)"],["kaggle","Grátis (Kaggle)"],["manual","Manual"]],CR.engine,setCR("engine","alv.engine")));
+    seg([["kie","Suno (Kie.ai)"],["kaggle","Grátis (Kaggle)"],["manual","Manual"]],CR.engine,setCR("engine","alv.engine")),
+    rhythmPicker());
   wrap.append(sentinelaPanel());
   root.append(wrap);
   if(CR.engine==="kie") kieRoom(wrap,d,setCR);
