@@ -834,6 +834,56 @@ ${d.lyrics}`);
       "A IA não respondeu no formato esperado. Tente de novo.";
   }
 }
+
+/* Sentinela produtor/DJ: análise local grátis, sem gastar crédito. Só gera quando Carlos tocar. */
+function sentinelaAnalysis(d){
+  const style=(d.stylePrompt||"")+" "+(d.genreSpace||"");
+  const bpmMatch=style.match(/(\d{2,3})\s*BPM/i);
+  const bpm=Number(d.bpm)||Number(bpmMatch?.[1])||96;
+  const key=d.musicalKey||"G major";
+  const lines=(d.lyrics||"").split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^\[.*\]$/.test(x));
+  const sections=[...new Set(((d.lyrics||"").match(/\[[^\]]+\]/g)||[]).map(x=>x.replace(/[\[\]]/g,"")))];
+  const avg=lines.length?Math.round(lines.reduce((a,x)=>a+x.split(/\s+/).length,0)/lines.length):0;
+  const low=style.toLowerCase();
+  const groove=/sertanejo/.test(low)?"violão dedilhado, sanfona discreta, baixo marcando 1 e 3, bateria pop contida":
+    /samba|pagode/.test(low)?"cavaquinho, pandeiro, surdo leve, sopros curtos no refrão":
+    /arrocha/.test(low)?"teclado romântico, guitarra limpa, baixo simples e batida dançante":
+    /rock/.test(low)?"guitarra com drive leve, baixo reto, bateria forte no refrão":
+    /louvor|gospel|crist/.test(low)?"piano, pads, guitarra ambiente e coro crescente":
+    "base acústica limpa, baixo simples, percussão leve e refrão maior";
+  const energy=bpm>=120?"alta, boa para abrir ou levantar o set":bpm>=96?"média-alta, dançante sem cansar a voz":"romântica, boa para respirar no set";
+  return {bpm,key,lines:lines.length,avg,sections,
+    text:`Produtor: ${bpm} BPM em ${key}. ${groove}. Entrada curta, verso íntimo, pré-refrão subindo, refrão com melodia mais aberta e repetição do gancho.\nMelodia: frases de ${avg||"6–9"} palavras em média; cantar o verso perto da fala, subir por graus no pré-refrão e pousar na tônica no fim do refrão. Evitar notas longas demais nas palavras fracas.\nEstrutura: ${sections.length?sections.join(" → "):"Intro → Verso → Pré-refrão → Refrão → Verso → Refrão → Ponte → Refrão final"}.\nDJ: energia ${energy}; ligar com música no mesmo tom ou tom vizinho e BPM até 6 acima/abaixo.`};
+}
+function sentinelaGo(engine){
+  const d=curDraft();
+  if(!(d.stylePrompt||"").trim() && !(d.lyrics||"").trim() && !(d.idea||"").trim()){ toast("Coloque a ideia, a letra ou o estilo primeiro"); return; }
+  CR.engine=engine; lsSet("alv.engine",engine);
+  if((d.lyrics||"").trim()){ CR.mode="custom"; lsSet("alv.mode","custom"); }
+  go("musico");
+}
+function sentinelaGenerate(){
+  const free=confirm("Sentinela gerar esta música?\n\nOK = caminho GRÁTIS primeiro (Kaggle/ACE-Step).\nCancelar = escolher outro caminho, sem gastar ainda.");
+  if(free){ sentinelaGo("kaggle"); return; }
+  const paid=confirm("Quer ir para o Suno pela Kie.ai (PAGO)?\n\nOK abre a tela paga; lá você ainda confirma o gasto antes de gerar.\nCancelar abre o Manual grátis para copiar e colar.");
+  sentinelaGo(paid?"kie":"manual");
+}
+function sentinelaPanel(){
+  const d=curDraft(); const a=sentinelaAnalysis(d);
+  const ready=!!((d.stylePrompt||"").trim() && ((d.lyrics||"").trim()||(d.idea||"").trim()));
+  const out=h("div",{class:"copybox",text:ready?a.text:"Coloque o estilo e a letra/ideia. O Sentinela analisa automaticamente aqui: BPM, tom, melodia, arranjo e energia de DJ, sem custo."});
+  const apply=h("button",{type:"button",onclick:async()=>{ d.bpm=a.bpm; d.arrangementNotes=[d.arrangementNotes,a.text].filter(Boolean).join("\n\n"); d.sentinelaAnalysis=a.text; await dbPut("drafts",d); toast("Análise do Sentinela salva no projeto"); render(); }},"Salvar análise no projeto");
+  return h("section",{class:"panel",id:"sentinela-produtor"},
+    h("h3",{text:"🛡️ Sentinela · produtor musical e DJ"}),
+    h("p",{class:"small muted",text:"Depois do estilo e da letra, ele confere a melhor melodia e o arranjo. Análise grátis e automática. Ele só gera música quando você tocar no botão."}),
+    out,
+    h("div",{class:"row"},apply),
+    h("div",{class:"row",style:"flex-wrap:wrap"},
+      h("button",{type:"button",class:"primary",style:"min-height:52px;flex:1",onclick:sentinelaGenerate},"🛡️ Sentinela, gerar música"),
+      h("button",{type:"button",style:"min-height:52px",onclick:()=>sentinelaGo("kaggle")},"✦ Criar grátis (Kaggle)"),
+      h("button",{type:"button",style:"min-height:52px",onclick:()=>sentinelaGo("manual")},"Criar manual"),
+      h("button",{type:"button",style:"min-height:52px",onclick:()=>sentinelaGo("kie")},"Criar no Suno (pago)")));
+}
 function roomEscritor(root){
   const d=curDraft();
   const st=h("div",{class:"status",id:"ai-status"});
@@ -857,6 +907,7 @@ function roomEscritor(root){
     h("section",{class:"panel"},
       areaWithMic("Letra","lyrics",{cls:"lyrics",rows:12,ph:"[Intro]\n[Verse]\n[Chorus]\n[Bridge]\n[Outro]",extra:[h("button",{class:"icon ghost",type:"button",onclick:()=>speak(curDraft().lyrics||""),"aria-label":"Ouvir letra"},"🔊 Ouvir")]}),
       field("Prompt de estilo (inglês, vai para o gerador)","stylePrompt","textarea",{rows:3,ph:"samba rock groove, swinging guitar, cuíca and tamborim…"})),
+    sentinelaPanel(),
     h("section",{class:"panel"},
       h("h3",{text:"Voz & notas rápidas"}),
       areaWithMic("Rascunho de versos e lembretes","notes",{rows:4,ph:"Frases soltas, rimas, ideias…",extra:[h("button",{class:"icon ghost",type:"button",onclick:()=>speak(curDraft().notes||"")},"🔊 Ouvir")]}),
@@ -1090,6 +1141,7 @@ function roomMusico(root){
   const wrap=h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 2 · Criar","Criar música","Descreva a ideia ou use a sua letra e toque em Criar música. Cada pedido gera 2 versões, que vão direto para Takes."),
     seg([["kie","Suno (Kie.ai)"],["kaggle","Grátis (Kaggle)"],["manual","Manual"]],CR.engine,setCR("engine","alv.engine")));
+  wrap.append(sentinelaPanel());
   root.append(wrap);
   if(CR.engine==="kie") kieRoom(wrap,d,setCR);
   else if(CR.engine==="kaggle") kaggleRoom(wrap,d);
