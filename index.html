@@ -471,34 +471,79 @@ const RITMOS=[
 ["Meditativo","meditative music, soft piano, pads, gentle bells, calm atmosphere",60]]]
 ];
 const GENRES=RITMOS.flatMap(g=>g[1].map(r=>r[0]));
+const normTxt=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function rhythmEntry(name){
+  const n=normTxt(name);
+  for(const [grupo,itens] of RITMOS) for(const r of itens) if(normTxt(r[0])===n) return {grupo,r};
+  return null;
+}
+const rhythmFor=name=>rhythmEntry(name)?.r||null;
+/* Trocar o ritmo TEM que trocar junto o prompt de estilo e o BPM.
+   Antes, os seletores do Escritor e do modo Simples mudavam só o nome
+   (genreSpace) e o stylePrompt antigo (ex.: samba rock) ia para o gerador
+   em qualquer ritmo escolhido. */
+function applyRhythm(d,name){
+  const e=rhythmEntry(name);
+  if(!e){ d.genreSpace=name; return null; }
+  d.genreSpace=e.r[0];
+  d.stylePrompt=e.r[1]+", "+e.r[2]+" BPM";
+  d.bpm=e.r[2];
+  return e.r;
+}
+/* Prompt guardado que é exatamente o de OUTRO ritmo = resíduo da troca antiga: ignora. */
+function effectiveStylePrompt(d){
+  const sp=String(d.stylePrompt||"").trim();
+  if(!sp) return "";
+  const atual=rhythmFor(d.genreSpace);
+  for(const [,itens] of RITMOS) for(const r of itens){
+    if(atual && r[0]===atual[0]) continue;
+    if(normTxt(sp).startsWith(normTxt(r[1]))) return "";
+  }
+  return sp;
+}
 function rhythmPicker(){
   const d=curDraft();
-  const busca=h("input",{type:"search",placeholder:"🔎 Buscar ritmo: arrocha, pagode, funk…","aria-label":"Buscar ritmo ou estilo"});
+  const atual=rhythmFor(d.genreSpace);
+  if(atual && d.genreSpace!==atual[0]) d.genreSpace=atual[0];
+  if(atual && !effectiveStylePrompt(d)) applyRhythm(d,atual[0]);
+  const busca=h("input",{type:"search",placeholder:"🔎 Buscar ritmo: trap, arrocha, pagode, funk…","aria-label":"Buscar ritmo ou estilo"});
   const sel=h("select",{"aria-label":"Todos os ritmos e estilos",size:"1"});
-  const info=h("p",{class:"small muted",text:"Escolha um ritmo: ele preenche o estilo da música e sugere o BPM. Depois você pode ajustar o texto."});
+  const info=h("p",{class:"small muted"});
+  function mostrarAtual(total){
+    info.textContent=(total!=null?total+" ritmos e estilos. ":"")+"Atual: "+(d.genreSpace||"—")+" · "+(d.bpm||"—")+" BPM. Ao escolher, o estilo enviado ao gerador troca junto.";
+  }
   function montar(q){
-    q=(q||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    q=normTxt(q);
     sel.innerHTML="";
     let total=0;
+    /* Buscando, a 1ª opção é um espaço vazio: assim tocar no ritmo achado
+       (mesmo sendo o 1º da lista filtrada) dispara a troca. Antes o navegador
+       já deixava o 1º filtrado como valor e o toque não gerava mudança,
+       então o prompt antigo continuava valendo. */
+    if(q){ const ph=document.createElement("option"); ph.value=""; ph.textContent="Escolha um ritmo…"; ph.selected=true; sel.append(ph); }
     for(const [grupo,itens] of RITMOS){
-      const filtrados=itens.filter(r=>!q || (grupo+" "+r[0]).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q));
+      const filtrados=itens.filter(r=>!q || normTxt(grupo+" "+r[0]).includes(q));
       if(!filtrados.length) continue;
       const og=document.createElement("optgroup"); og.label=grupo;
-      for(const r of filtrados){ const o=document.createElement("option"); o.value=r[0]; o.textContent=r[0]+" · "+r[2]+" BPM"; o.selected=d.genreSpace===r[0]; og.append(o); total++; }
+      for(const r of filtrados){ const o=document.createElement("option"); o.value=r[0]; o.textContent=r[0]+" · "+r[2]+" BPM"; o.selected=!q && d.genreSpace===r[0]; og.append(o); total++; }
       sel.append(og);
     }
-    if(!total){ const o=document.createElement("option"); o.textContent="Nenhum ritmo encontrado"; sel.append(o); }
-    info.textContent=total+" ritmos e estilos disponíveis. Escolha um: ele preenche o estilo da música e sugere o BPM.";
+    if(!total){ const o=document.createElement("option"); o.value=""; o.textContent="Nenhum ritmo encontrado"; sel.append(o); }
+    mostrarAtual(total);
+  }
+  function aplicar(){
+    if(!sel.value){ toast("Escolha um ritmo na lista"); return; }
+    const r=applyRhythm(d,sel.value); if(!r) return;
+    saveDraftSoon();
+    toast("Ritmo escolhido: "+r[0]+" · "+r[2]+" BPM");
+    render();
   }
   busca.oninput=()=>montar(busca.value);
-  sel.onchange=()=>{
-    const r=RITMOS.flatMap(g=>g[1]).find(x=>x[0]===sel.value); if(!r) return;
-    d.genreSpace=r[0]; d.stylePrompt=r[1]+", "+r[2]+" BPM"; d.bpm=r[2]; saveDraftSoon();
-    toast("Ritmo escolhido: "+r[0]); render();
-  };
+  sel.onchange=aplicar;
   montar("");
   return h("section",{class:"panel",style:"padding:12px","aria-label":"Escolher ritmo ou estilo"},
-    h("h3",{style:"margin:0 0 8px",text:"🎵 Ritmo / estilo da música"}),busca,sel,info);
+    h("h3",{style:"margin:0 0 8px",text:"🎵 Ritmo / estilo da música"}),busca,sel,info,
+    h("div",{class:"row"},h("button",{type:"button",onclick:aplicar},"Aplicar ritmo escolhido")));
 }
 
 const KEYS = ["C Maior","D Maior","E Maior","F Maior","G Maior","A Maior","B♭ Maior","A menor","D menor","E menor","G menor","C menor"];
@@ -572,7 +617,7 @@ const S = { drafts:[], takes:[], catalog:[], musicas:[], musQ:"", musEstilo:"", 
 const curDraft = () => S.drafts.find(d=>d.id===S.cur);
 const draftTakes = () => S.takes.filter(t=>t.projectId===S.cur).sort((a,b)=>a.number-b.number);
 function newDraft(extra){
-  return Object.assign({ id:uid(), title:"", idea:"", genreSpace:"Samba Rock", musicalKey:"G Maior", bpm:96,
+  return Object.assign({ id:uid(), title:"", idea:"", genreSpace:"Samba rock", musicalKey:"G Maior", bpm:96,
     vocalType:"voz_masculina_madura", instrumental:false, arrangementNotes:"", stylePrompt:"", lyrics:"", notes:"",
     createdAt:now(), updatedAt:now() }, extra||{});
 }
@@ -1039,7 +1084,7 @@ function render(){
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
 function field(label,key,type,opts){
   const d=curDraft(); let input;
-  if(type==="select"){ input=h("select",{id:"f-"+key,onchange:e=>{d[key]=e.target.value; saveDraftSoon(); opts.after?.();}}, opts.options.map(o=>Array.isArray(o)?h("option",{value:o[0],text:o[1],selected:d[key]===o[0]}):h("option",{value:o,text:o,selected:d[key]===o}))); }
+  if(type==="select"){ input=h("select",{id:"f-"+key,onchange:e=>{ if(key==="genreSpace") applyRhythm(d,e.target.value); else d[key]=e.target.value; saveDraftSoon(); if(key==="genreSpace"){ toast("Ritmo: "+d.genreSpace+" · "+d.bpm+" BPM"); render(); } else opts?.after?.(); }}, opts.options.map(o=>Array.isArray(o)?h("option",{value:o[0],text:o[1],selected:d[key]===o[0]}):h("option",{value:o,text:o,selected:d[key]===o}))); }
   else if(type==="textarea"){ input=h("textarea",{id:"f-"+key,class:opts?.cls||null,rows:opts?.rows||4,placeholder:opts?.ph||"",oninput:e=>{d[key]=e.target.value; saveDraftSoon(); opts?.after?.();}}); input.value=d[key]||""; }
   else { input=h("input",{id:"f-"+key,type,inputmode:type==="number"?"numeric":null,placeholder:opts?.ph||"",value:d[key]??"",oninput:e=>{d[key]=type==="number"?Number(e.target.value)||0:e.target.value; saveDraftSoon(); opts?.after?.();}}); }
   return h("label",{class:"f",for:"f-"+key},label,input);
@@ -1055,7 +1100,8 @@ function areaWithMic(label,key,opts){
 /* ---------- SALA ESCRITOR ---------- */
 function writerPrompt(d){
   const vh=VOCALS[d.vocalType]?.[1]||VOCALS.voz_masculina_madura[1];
-  return `Você é um produtor musical e compositor brasileiro especializado em Samba Rock, Pagode, MPB, Sertanejo, Rock e ritmos latinos, trabalhando para o projeto artístico Alvathom.
+  const rit=rhythmFor(d.genreSpace);
+  return `Você é um produtor musical e compositor brasileiro que domina todos os ritmos brasileiros e internacionais, trabalhando para o projeto artístico Alvathom. O ritmo escolhido pelo autor é OBRIGATÓRIO: ${d.genreSpace}. Nunca troque por outro ritmo (nada de samba rock, pagode ou sertanejo se não for o ritmo escolhido). O stylePrompt deve começar exatamente com: "${rit?rit[1]:d.genreSpace}" e o bpm deve ser ${rit?rit[2]:d.bpm}. Instrumentos do arranjo só os desse ritmo.
 
 Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown, sem texto fora do JSON) com exatamente estas chaves:
 {"title":"string","bpm":number,"musicalKey":"string","arrangementNotes":"string em português descrevendo entrada, instrumentos, dinâmica, ponte e refrão","stylePrompt":"string em inglês, concisa e rica, para gerador musical (estilo, andamento, tom, instrumentos, dinâmica vocal), até 400 caracteres","lyrics":"string em português com tags [Intro], [Verse], [Chorus], [Bridge], [Outro]"}
@@ -1080,10 +1126,12 @@ async function runAI(kind, statusEl, btns){
     if(kind==="compose"){
       const r = await cap.sample.json(writerPrompt(d));
       d.title=String(r.title||d.title||"Faixa Alvathom").trim();
-      d.bpm=Number(r.bpm)||d.bpm||96;
+      const rit=rhythmFor(d.genreSpace);
+      d.bpm=rit?rit[2]:(Number(r.bpm)||d.bpm||96);
       d.musicalKey=String(r.musicalKey||d.musicalKey).trim();
       d.arrangementNotes=String(r.arrangementNotes||d.arrangementNotes||"").trim();
-      d.stylePrompt=String(r.stylePrompt||d.stylePrompt||"").trim();
+      const aiStyle=String(r.stylePrompt||"").trim();
+      d.stylePrompt=rit ? rit[1]+", "+rit[2]+" BPM"+(aiStyle && !normTxt(aiStyle).startsWith(normTxt(rit[1])) ? ", "+aiStyle : "") : (aiStyle||d.stylePrompt||"");
       d.lyrics=String(r.lyrics||d.lyrics||"").trim();
     } else {
       const r = await cap.sample.json(`Você é um revisor de letras musicais em português. Melhore métrica, rima, cadência vocal e organização com tags [Verse], [Chorus], [Bridge], [Outro] sem perder a essência do autor. Responda apenas JSON: {"lyrics":"..."}
@@ -1118,13 +1166,16 @@ function sentinelaAnalysis(d){
   const lines=(d.lyrics||"").split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^\[.*\]$/.test(x));
   const sections=[...new Set(((d.lyrics||"").match(/\[[^\]]+\]/g)||[]).map(x=>x.replace(/[\[\]]/g,"")))];
   const avg=lines.length?Math.round(lines.reduce((a,x)=>a+x.split(/\s+/).length,0)/lines.length):0;
-  const low=style.toLowerCase();
-  const groove=/sertanejo/.test(low)?"violão dedilhado, sanfona discreta, baixo marcando 1 e 3, bateria pop contida":
+  const low=normTxt(d.genreSpace)+" "+normTxt(style);
+  const groove=/trap|drill|grime/.test(low)?"808 grave, hi-hat rolls, piano sombrio, flow melódico com autotune":
+    /funk|baile/.test(low)?"tamborzão, grave pesado, canto de chamada e resposta":
+    /hip hop|boombap|rap/.test(low)?"beat boom bap, baixo marcado, versos fortes e refrão de gancho":
+    /forro|piseiro|pisadinha|xote|baiao/.test(low)?"sanfona/teclado, zabumba e triângulo ou beat eletrônico dançante":
+    /sertanejo|modao|arrocha/.test(low)?"violão dedilhado, sanfona discreta, baixo marcando 1 e 3, bateria pop contida":
     /samba|pagode/.test(low)?"cavaquinho, pandeiro, surdo leve, sopros curtos no refrão":
-    /arrocha/.test(low)?"teclado romântico, guitarra limpa, baixo simples e batida dançante":
-    /rock/.test(low)?"guitarra com drive leve, baixo reto, bateria forte no refrão":
-    /louvor|gospel|crist/.test(low)?"piano, pads, guitarra ambiente e coro crescente":
-    "base acústica limpa, baixo simples, percussão leve e refrão maior";
+    /rock|metal|punk/.test(low)?"guitarra com drive leve, baixo reto, bateria forte no refrão":
+    /louvor|gospel|worship|corinho|hino/.test(low)?"piano, pads, guitarra ambiente e coro crescente":
+    "base limpa do ritmo escolhido, baixo simples e refrão maior";
   const energy=bpm>=120?"alta, boa para abrir ou levantar o set":bpm>=96?"média-alta, dançante sem cansar a voz":"romântica, boa para respirar no set";
   return {bpm,key,lines:lines.length,avg,sections,
     text:`Produtor: ${bpm} BPM em ${key}. ${groove}. Entrada curta, verso íntimo, pré-refrão subindo, refrão com melodia mais aberta e repetição do gancho.\nMelodia: frases de ${avg||"6–9"} palavras em média; cantar o verso perto da fala, subir por graus no pré-refrão e pousar na tônica no fim do refrão. Evitar notas longas demais nas palavras fracas.\nEstrutura: ${sections.length?sections.join(" → "):"Intro → Verso → Pré-refrão → Refrão → Verso → Refrão → Ponte → Refrão final"}.\nDJ: energia ${energy}; ligar com música no mesmo tom ou tom vizinho e BPM até 6 acima/abaixo.`};
@@ -1169,7 +1220,7 @@ function roomEscritor(root){
     head("Sala 1 · Escritor","Da ideia à letra pronta","Escreva ou dite a ideia. A IA devolve título, tom, BPM, arranjo, prompt de estilo e a letra com as marcações de seção. Não gasta crédito de geração de áudio."),
     !hasAI() ? h("div",{class:"row"},h("button",{type:"button",onclick:openCfg},"⚙ Ligar a IA (colar chave)")) : null,
     h("section",{class:"panel"},
-      areaWithMic("Ideia / briefing","idea",{rows:3,ph:"Ex.: um samba rock sobre o baile de sábado em Osasco, refrão pra turma cantar junto"}),
+      areaWithMic("Ideia / briefing","idea",{rows:3,ph:"Ex.: tema, clima e refrão que você quer, no ritmo escolhido acima"}),
       h("div",{class:"grid"},
         field("Título","title","text",{ph:"Deixe vazio para a IA sugerir",after:renderProjSel}),
         field("Gênero / Espaço","genreSpace","select",{options:GENRES}),
@@ -1181,7 +1232,7 @@ function roomEscritor(root){
       h("div",{class:"row"},bC,bR), st),
     h("section",{class:"panel"},
       areaWithMic("Letra","lyrics",{cls:"lyrics",rows:12,ph:"[Intro]\n[Verse]\n[Chorus]\n[Bridge]\n[Outro]",extra:[h("button",{class:"icon ghost",type:"button",onclick:()=>speak(curDraft().lyrics||""),"aria-label":"Ouvir letra"},"🔊 Ouvir")]}),
-      field("Prompt de estilo (inglês, vai para o gerador)","stylePrompt","textarea",{rows:3,ph:"samba rock groove, swinging guitar, cuíca and tamborim…"})),
+      field("Prompt de estilo (inglês, vai para o gerador)","stylePrompt","textarea",{rows:3,ph:"Escolha o ritmo: o estilo em inglês aparece aqui"})),
     sentinelaPanel(),
     h("section",{class:"panel"},
       h("h3",{text:"Voz & notas rápidas"}),
@@ -1209,7 +1260,25 @@ function deleteProjectControl(){
 /* ---------- estilo final ---------- */
 function finalStyle(d){
   const vocal = d.instrumental ? VOCALS.instrumental_apenas[1] : (VOCALS[d.vocalType]?.[1]||"");
-  return [d.stylePrompt, vocal, d.bpm?d.bpm+" BPM":"", d.musicalKey||""].filter(Boolean).join(", ").slice(0,500);
+  const rit=rhythmFor(d.genreSpace);
+  const sp=effectiveStylePrompt(d);
+  const extra=sp && !(rit && normTxt(sp).startsWith(normTxt(rit[1]))) ? sp : "";
+  /* O ritmo escolhido abre o estilo enviado, sempre. Antes ia só o
+     stylePrompt guardado, que podia ser de outro ritmo. */
+  return [rit?rit[1]:(d.genreSpace||""), d.bpm?d.bpm+" BPM":"", vocal, extra, d.musicalKey||""].filter(Boolean).join(", ").slice(0,500);
+}
+function autoNegativeTags(d){
+  const e=rhythmEntry(d.genreSpace); if(!e) return "";
+  const mapa={
+    "Funk, baile e urbano":"samba, pagode, tamborim, cuica, cavaquinho, sertanejo, viola caipira, forro accordion",
+    "Samba e pagode":"trap, 808 bass, hi-hat rolls, funk tamborzao, sertanejo, drill",
+    "Sertanejo e sofrência":"trap, funk carioca, samba, pagode, tamborim, drill",
+    "Forró e Nordeste":"trap, samba rock, pagode, drill, rock metal",
+    "Rock e pop":"samba, pagode, sertanejo, trap, tamborim",
+    "Eletrônica e dance":"samba, pagode, sertanejo acustico, tamborim",
+    "Gospel e louvor":"trap, funk carioca, samba de bar, letras profanas",
+  };
+  return mapa[e.grupo]||"";
 }
 /* ---------- SALA CRIAR (gerar música dentro do app) ---------- */
 // Motores: Suno pela Kie.ai (pago, com a chave do Carlos) · Kaggle (grátis, modelo aberto ACE-Step) · Manual (copiar e colar).
@@ -1311,11 +1380,10 @@ async function checkKieKey(keyOverride){
 function buildKieInput(d){
   const instr=!!d.instrumental;
   const inp={ model:CR.model, instrumental:instr };
-  const genreStyle=[d.genreSpace, d.stylePrompt].filter(Boolean).join(", ");
   if(CR.mode==="simples"){
     inp.custom_mode=false;
-    inp.prompt=(d.idea||d.title||"Uma música brasileira").slice(0,3000);
-    inp.style=(genreStyle||d.genreSpace||"Brazilian music").slice(0,1000);
+    inp.prompt=((d.genreSpace?("Música de "+d.genreSpace+". "):"")+(d.idea||d.title||"Uma música brasileira")).slice(0,3000);
+    inp.style=(finalStyle(d)||d.genreSpace||"Brazilian music").slice(0,1000);
   } else {
     inp.custom_mode=true;
     inp.title=(d.title||"Faixa Alvathom").slice(0,80);
@@ -1324,7 +1392,7 @@ function buildKieInput(d){
   }
   // vocal_gender só existe no modo Personalizado; no Simples a Kie pode recusar.
   if(CR.mode!=="simples" && CR.gender && !instr) inp.vocal_gender=CR.gender;
-  if(CR.mode!=="simples" && d.negativeTags) inp.negative_tags=d.negativeTags;
+  if(CR.mode!=="simples"){ const neg=(d.negativeTags||"").trim()||autoNegativeTags(d); if(neg) inp.negative_tags=neg; }
   return inp;
 }
 let creatingSong=false;
@@ -1342,7 +1410,7 @@ async function createSong(statusEl, btn){
   if(CR.mode==="simples" && !(d.idea||"").trim()){ statusEl.className="status err"; statusEl.textContent="Descreva a música no campo acima."; return; }
   if(CR.mode!=="simples" && !d.instrumental && !(d.lyrics||"").trim()){ statusEl.className="status err"; statusEl.textContent="Falta a letra. Escreva, cole ou toque em \"Escrever letra com IA\"."; return; }
   const modo=CR.mode==="simples" ? "Simples" : "Personalizado";
-  const ok=confirm("Criar música PAGA na Kie.ai?\n\nModelo: "+CR.model+" · Modo: "+modo+"\nGera 2 versões e desconta créditos da sua conta Kie.ai.\nConfira o preço atual em kie.ai antes de confirmar.\n\nToque OK só se quer pagar este pedido.");
+  const ok=confirm("Criar música PAGA na Kie.ai?\n\nRitmo: "+(d.genreSpace||"—")+" · "+(d.bpm||"—")+" BPM\nEstilo que vai ao gerador: "+finalStyle(d)+"\n\nModelo: "+CR.model+" · Modo: "+modo+"\nGera 2 versões e desconta créditos da sua conta Kie.ai.\nConfira o preço atual em kie.ai antes de confirmar.\n\nToque OK só se quer pagar este pedido.");
   if(!ok){ statusEl.className="status"; statusEl.textContent="Cancelado. Nenhum crédito foi usado."; return; }
   creatingSong=true; btn.disabled=true; btn.textContent="⏳ Enviando…"; statusEl.className="status"; statusEl.textContent="Enviando para o Suno…";
   try{
@@ -1482,7 +1550,7 @@ function kieRoom(wrap,d,setCR){
     seg([["simples","Simples"],["custom","Personalizado"]],CR.mode,setCR("mode","alv.mode")));
   if(CR.mode==="simples"){
     panel.append(
-      areaWithMic("Descreva sua música","idea",{rows:4,ph:"Ex.: samba rock alegre sobre o baile de sábado em Osasco, voz masculina, refrão pra cantar junto"}),
+      areaWithMic("Descreva sua música","idea",{rows:4,ph:"Ex.: descreva tema, voz (masculina/feminina) e refrão, no ritmo escolhido acima"}),
       field("Estilo","genreSpace","select",{options:GENRES}),
       h("p",{class:"small muted",text:"No modo Simples o Suno escreve a letra sozinho. Para pedir voz masculina ou feminina aqui, escreva na descrição (ex.: \"voz masculina\"). O botão de voz só existe no Personalizado."}));
   } else {
@@ -1491,7 +1559,7 @@ function kieRoom(wrap,d,setCR){
     bAI.onclick=()=>runAI("compose",aiSt,[bAI]);
     panel.append(
       field("Título","title","text",{ph:"Nome da música",after:renderProjSel}),
-      field("Estilo (Style of Music)","stylePrompt","textarea",{rows:3,ph:"samba rock, swinging guitar, cuíca, tamborim, horns, 96 BPM"}),
+      field("Estilo (Style of Music)","stylePrompt","textarea",{rows:3,ph:"Escolha o ritmo acima: o estilo em inglês aparece aqui"}),
       d.instrumental ? h("p",{class:"small muted",text:"Modo instrumental: sem letra."}) :
         areaWithMic("Letra","lyrics",{cls:"lyrics",rows:10,ph:"[Verse]\n…\n[Chorus]\n…"}),
       h("div",{class:"row"},bAI, hasAI()?null:h("span",{class:"small muted",text:"(precisa da IA ligada em ⚙)"})), aiSt,
@@ -3226,7 +3294,7 @@ async function loadAll(){
   await loadAll();
   if(!S.drafts.length){
     const d=newDraft({ title:"Balanço de Sábado (exemplo)", idea:"Exemplo: samba rock sobre o baile de sábado, a roda abrindo e o casal girando no salão. Apague e escreva a sua ideia.",
-      genreSpace:"Samba Rock", musicalKey:"G Maior", bpm:96,
+      genreSpace:"Samba rock", musicalKey:"G Maior", bpm:96,
       arrangementNotes:"Entrada com guitarra suingada e tamborim; verso só com baixo e cuíca; refrão com metais e coro respondendo; ponte quebra para palmas antes do último refrão.",
       stylePrompt:"brazilian samba rock, swinging clean electric guitar, groovy bass, tamborim and cuica, horn stabs on chorus, warm analog feel, danceable",
       lyrics:"[Intro]\n(guitarra e tamborim)\n\n[Verse]\nSábado chegou, o salão acendeu\nCada passo que eu dou é um convite seu\n\n[Chorus]\nGira, gira, deixa o balanço levar\nNo samba rock a gente aprende a voar\n\n[Outro]\n(coro e metais)" });
