@@ -306,19 +306,49 @@ const lsGet = k => { try{ return localStorage.getItem(k)||""; }catch{ return "";
 const lsSet = (k,v) => { try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); return true; }catch{ return false; } };
 
 /* Versão do app (mostrada em ⚙ Configurações). Subir a cada publicação:
-   v11 = 20 melhorias · v12 = Suno V6.1/V6.1 Wild · v13 = versões nas Configurações. */
-const APP_VERSION="v13", APP_VERSION_DATA="16/12/2026";
-const APP_VERSION_NOTA="Suno V6.1/V6.1 Wild + versões do app e das APIs nas Configurações";
+   v11 = 20 melhorias · v12 = Suno V6.1/V6.1 Wild · v13 = versões nas Configurações
+   v14 = nuvem automática (abrir/voltar/música nova).
+   v15 = voz padrão salva + seletor de voz sempre no Criar. */
+const APP_VERSION="v15", APP_VERSION_DATA="16/12/2026";
+const APP_VERSION_NOTA="Voz padrão salva neste aparelho, com seletor para trocar em toda música";
 
 /* ---------- mapa de vozes ---------- */
+/* [rótulo, descrição enviada no estilo, vocal_gender da Kie: m/f/""]
+   São perfis genéricos de voz do gerador — não é clonagem de pessoa real
+   nem garante o mesmo timbre em toda geração. */
 const VOCALS = {
-  voz_masculina_madura:["Voz masculina madura","mature expressive male lead vocal, warm chest tone, emotive phrasing"],
-  voz_masculina_jovem:["Voz masculina jovem","energetic male lead vocal, clear modern timbre, dynamic delivery"],
-  voz_feminina_expressiva:["Voz feminina expressiva","expressive female lead vocal, melodic phrasing, clear presence"],
-  dueto_harmonia:["Dueto / harmonia","duet and harmonizing backing vocals, call-and-response hooks"],
-  coral_groove:["Coral groove","group chorus and collective vocal groove, singalong energy"],
-  instrumental_apenas:["Só instrumental","pure instrumental arrangement, no vocals, full band groove"],
+  voz_masculina_madura:["Masculina madura (padrão Alvathom)","mature expressive male lead vocal, warm chest tone, emotive phrasing","m"],
+  voz_masculina_jovem:["Masculina jovem","energetic male lead vocal, clear modern timbre, dynamic delivery","m"],
+  voz_masculina_grave:["Masculina grave","deep warm male lead vocal, resonant low register, intimate storytelling","m"],
+  voz_masculina_aguda:["Masculina aguda / tenor","bright male tenor lead vocal, high clear register, emotional sustained notes","m"],
+  voz_feminina_expressiva:["Feminina expressiva","expressive female lead vocal, melodic phrasing, clear presence","f"],
+  voz_feminina_jovem:["Feminina jovem","young female lead vocal, bright modern timbre, agile melodic delivery","f"],
+  voz_feminina_grave:["Feminina grave / contralto","warm female contralto lead vocal, deep velvety tone, soulful phrasing","f"],
+  dueto_masculino_feminino:["Dueto masculino + feminino","male and female duet, alternating verses, harmonizing together on the chorus",""],
+  dueto_harmonia:["Dueto / harmonia","duet and harmonizing backing vocals, call-and-response hooks",""],
+  coral_groove:["Coral / grupo","group chorus and collective vocal groove, singalong energy",""],
+  instrumental_apenas:["Só instrumental (sem voz)","pure instrumental arrangement, no vocals, full band groove",""],
 };
+/* Voz padrão do aparelho: fica salva e vale para esta e para as próximas
+   músicas. Trocar no seletor salva na hora. Quem já tinha escolhido
+   Masculina/Feminina (alv.gender) entra com o perfil equivalente. */
+const VOICE_DEFAULT_LS="alv.voiceDefault";
+function defaultVoice(){
+  const saved=lsGet(VOICE_DEFAULT_LS);
+  if(VOCALS[saved]) return saved;
+  const g=lsGet("alv.gender");
+  return g==="f" ? "voz_feminina_expressiva" : "voz_masculina_madura";
+}
+const voiceLabel = k => VOCALS[k]?.[0] || VOCALS.voz_masculina_madura[0];
+const voiceGender = k => VOCALS[k]?.[2] || "";
+function setDefaultVoice(key,d){
+  if(!VOCALS[key]) return defaultVoice();
+  lsSet(VOICE_DEFAULT_LS,key);
+  lsSet("alv.gender",voiceGender(key));
+  try{ CR.gender=voiceGender(key); }catch{}
+  if(d){ d.vocalType=key; d.instrumental=key==="instrumental_apenas"; }
+  return key;
+}
 
 /* ---------- todos os ritmos/estilos p/ escolher no Criar ---------- */
 const RITMOS=[
@@ -626,7 +656,7 @@ const curDraft = () => S.drafts.find(d=>d.id===S.cur);
 const draftTakes = () => S.takes.filter(t=>t.projectId===S.cur).sort((a,b)=>a.number-b.number);
 function newDraft(extra){
   return Object.assign({ id:uid(), title:"", idea:"", genreSpace:"Samba rock", musicalKey:"G Maior", bpm:96,
-    vocalType:"voz_masculina_madura", instrumental:false, arrangementNotes:"", stylePrompt:"", lyrics:"", notes:"",
+    vocalType:defaultVoice(), instrumental:defaultVoice()==="instrumental_apenas", arrangementNotes:"", stylePrompt:"", lyrics:"", notes:"",
     createdAt:now(), updatedAt:now() }, extra||{});
 }
 let saveT; function saveDraftSoon(){ const d=curDraft(); if(!d) return; d.updatedAt=now(); clearTimeout(saveT); saveT=setTimeout(()=>{ dbPut("drafts",d); renderProjSel(); },500); }
@@ -862,8 +892,9 @@ function openPin(mode, pending){
           if (v("pin1") !== v("pin2")){ st.className="status err"; st.textContent="Os dois PINs não são iguais."; submit.disabled=false; return; }
           await setPin(v("pin1"));
         }
-        S.unlocked = true;
+        S.unlocked = true; DRIVE.lockedOut=false;
         const next = pinPending; closePin(); renderMenu();
+        scheduleAutoSyncDrive("desbloqueio",1500,true); /* desbloqueou: nuvem confere sozinha */
         toast(mode==="setup" ? "PIN criado ✓ Áreas protegidas ligadas" : mode==="change" ? "PIN trocado ✓" : "Desbloqueado ✓");
         if (next) next(); else render();
       }catch{ st.className="status err"; st.textContent="Este navegador não deixou salvar o PIN."; submit.disabled=false; }
@@ -885,6 +916,7 @@ function requireUnlock(action){
   action(); return true;
 }
 function lockNow(){
+  DRIVE.lockedOut=true; /* bloqueio explícito pausa o automático até desbloquear */
   driveClearToken();
   S.unlocked=false; S.cfg=false; closeMenu();
   if (PROTECTED_TABS.has(S.tab)){ S.tab="musicas"; lsSet("alv.tab",S.tab); }
@@ -961,8 +993,8 @@ function nuvemCard(){
     h("h3",{style:"margin:0 0 4px",text:"☁️ "+c.nuvem+" música"+(c.nuvem===1?"":"s")+" na nuvem"}),
     h("p",{class:"small",style:"margin:4px 0",text:detalhe}),
     h("p",{class:"small muted",style:"margin:2px 0",text:conectado
-      ? "Drive conectado ✓ Música nova sobe sozinha; sincronize para atualizar a contagem."
-      : "Drive não conectado neste aparelho. Conecte em Configurações para subir/baixar e atualizar a contagem."}),
+      ? "Drive conectado ✓ Automático: ao abrir, ao voltar ao app, a cada 3 min com o app aberto e quando entra música nova."
+      : "Drive não conectado neste aparelho. Conecte uma vez em Configurações; depois ele tenta reconectar e sincronizar sozinho ao abrir/voltar (se o Google pedir, toque Conectar Drive)."}),
     h("div",{class:"row"},
       conectado
         ? h("button",{type:"button",onclick:()=>{ closeMenu(); syncDriveAll(); }},"☁️ Sincronizar agora")
@@ -1031,6 +1063,7 @@ function versoesPanel(){
     h("div",{class:"checks"},
       linha("📱 App Estúdio Alvathom Music",APP_VERSION+" · "+APP_VERSION_DATA+" — "+APP_VERSION_NOTA),
       linha("🎵 Suno via Kie.ai","Modelo escolhido neste aparelho: "+sunoAtual+" · chave "+(kieLigada?"ligada ✓":"não salva")+". Disponíveis: "+sunoLista+". Para trocar: Criar → Suno (Kie.ai) → Modelo do Suno."),
+      linha("🎤 Voz padrão das músicas",voiceLabel(defaultVoice())+" (salva neste aparelho). Para trocar: Criar → Voz padrão das músicas. Vale para a música atual e para as próximas."),
       linha("🖼️ Capa com IA via Kie.ai","Modelo: "+capaModelo+" · quadrada 4K"),
       linha("✍️ IA de texto (Escritor e parceiros)",iaTexto),
       linha("☁️ Google Drive (nuvem privada)","Drive API v3 · escopo drive.file (só os arquivos criados pelo app)"),
@@ -1122,7 +1155,7 @@ function render(){
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
 function field(label,key,type,opts){
   const d=curDraft(); let input;
-  if(type==="select"){ input=h("select",{id:"f-"+key,onchange:e=>{ if(key==="genreSpace") applyRhythm(d,e.target.value); else d[key]=e.target.value; saveDraftSoon(); if(key==="genreSpace"){ toast("Ritmo: "+d.genreSpace+" · "+d.bpm+" BPM"); render(); } else opts?.after?.(); }}, opts.options.map(o=>Array.isArray(o)?h("option",{value:o[0],text:o[1],selected:d[key]===o[0]}):h("option",{value:o,text:o,selected:d[key]===o}))); }
+  if(type==="select"){ input=h("select",{id:"f-"+key,onchange:e=>{ if(key==="genreSpace") applyRhythm(d,e.target.value); else if(key==="vocalType"){ setDefaultVoice(e.target.value,d); toast("Voz padrão salva: "+voiceLabel(d.vocalType)); } else d[key]=e.target.value; saveDraftSoon(); if(key==="genreSpace"){ toast("Ritmo: "+d.genreSpace+" · "+d.bpm+" BPM"); render(); } else opts?.after?.(); }}, opts.options.map(o=>Array.isArray(o)?h("option",{value:o[0],text:o[1],selected:d[key]===o[0]}):h("option",{value:o,text:o,selected:d[key]===o}))); }
   else if(type==="textarea"){ input=h("textarea",{id:"f-"+key,class:opts?.cls||null,rows:opts?.rows||4,placeholder:opts?.ph||"",oninput:e=>{d[key]=e.target.value; saveDraftSoon(); opts?.after?.();}}); input.value=d[key]||""; }
   else { input=h("input",{id:"f-"+key,type,inputmode:type==="number"?"numeric":null,placeholder:opts?.ph||"",value:d[key]??"",oninput:e=>{d[key]=type==="number"?Number(e.target.value)||0:e.target.value; saveDraftSoon(); opts?.after?.();}}); }
   return h("label",{class:"f",for:"f-"+key},label,input);
@@ -1309,7 +1342,7 @@ function roomEscritor(root){
         field("Gênero / Espaço","genreSpace","select",{options:GENRES}),
         field("Tom","musicalKey","select",{options:KEYS.includes(d.musicalKey)?KEYS:[d.musicalKey,...KEYS]}),
         field("BPM","bpm","number"),
-        field("Vocal","vocalType","select",{options:Object.entries(VOCALS).map(([k,v])=>[k,v[0]])}),
+        field("Voz padrão (salva)","vocalType","select",{options:Object.entries(VOCALS).map(([k,v])=>[k,v[0]])}),
       ),
       field("Notas de arranjo","arrangementNotes","textarea",{rows:3,ph:"Entrada, instrumentos, dinâmica, ponte e refrão"}),
       h("div",{class:"row"},bC,bR), st),
@@ -1386,7 +1419,7 @@ S.jobs = loadJobs();
    V6_1 e V6_1_WILD entraram; V6/V6_MINI/V6_WILD ficam como reserva.
    Modelo salvo fora da lista volta para V6 (não troca gasto sozinho). */
 const KIE_MODELS=["V6_1","V6_1_WILD","V6","V6_MINI","V6_WILD"];
-const CR = { engine: lsGet("alv.engine")||"kie", mode: lsGet("alv.mode")||"simples", model: KIE_MODELS.includes(lsGet("alv.model"))?lsGet("alv.model"):"V6", gender: lsGet("alv.gender")||"" };
+const CR = { engine: lsGet("alv.engine")||"kie", mode: lsGet("alv.mode")||"simples", model: KIE_MODELS.includes(lsGet("alv.model"))?lsGet("alv.model"):"V6", gender: voiceGender(defaultVoice()) };
 const KAGGLE_CELL = `# Estúdio Alvathom Music · gerador GRÁTIS (ACE-Step) no Kaggle
 # Antes de rodar: Settings > Accelerator = GPU T4 x2 · Internet = On
 # SEGURANÇA: o link é PÚBLICO. NUNCA compartilhe o link, a senha nem print desta tela.
@@ -1470,7 +1503,7 @@ function buildKieInput(d){
   const inp={ model:CR.model, instrumental:instr };
   if(CR.mode==="simples"){
     inp.custom_mode=false;
-    inp.prompt=((d.genreSpace?("Música de "+d.genreSpace+". "):"")+(d.idea||d.title||"Uma música brasileira")).slice(0,3000);
+    inp.prompt=((d.genreSpace?("Música de "+d.genreSpace+". "):"")+(d.idea||d.title||"Uma música brasileira")+(instr?"":". Voz escolhida: "+voiceLabel(d.vocalType)+" ("+(VOCALS[d.vocalType]?.[1]||"expressive lead vocal")+").")).slice(0,3000);
     inp.style=(finalStyle(d)||d.genreSpace||"Brazilian music").slice(0,1000);
   } else {
     inp.custom_mode=true;
@@ -1478,8 +1511,10 @@ function buildKieInput(d){
     inp.style=finalStyle(d).slice(0,1000)||d.genreSpace;
     if(!instr && d.lyrics) inp.lyrics=d.lyrics.slice(0,5000);
   }
-  // vocal_gender só existe no modo Personalizado; no Simples a Kie pode recusar.
-  if(CR.mode!=="simples" && CR.gender && !instr) inp.vocal_gender=CR.gender;
+  // vocal_gender só existe no modo Personalizado; no Simples a Kie pode recusar
+  // (lá a voz vai descrita no prompt/estilo). Dueto/coral não têm m/f: vão no estilo.
+  const vg=voiceGender(d.vocalType);
+  if(CR.mode!=="simples" && vg && !instr) inp.vocal_gender=vg;
   if(CR.mode!=="simples"){ const neg=(d.negativeTags||"").trim()||autoNegativeTags(d); if(neg) inp.negative_tags=neg; }
   return inp;
 }
@@ -1498,7 +1533,7 @@ async function createSong(statusEl, btn){
   if(CR.mode==="simples" && !(d.idea||"").trim()){ statusEl.className="status err"; statusEl.textContent="Descreva a música no campo acima."; return; }
   if(CR.mode!=="simples" && !d.instrumental && !(d.lyrics||"").trim()){ statusEl.className="status err"; statusEl.textContent="Falta a letra. Escreva, cole ou toque em \"Escrever letra com IA\"."; return; }
   const modo=CR.mode==="simples" ? "Simples" : "Personalizado";
-  const ok=confirm("Criar música PAGA na Kie.ai?\n\nRitmo: "+(d.genreSpace||"—")+" · "+(d.bpm||"—")+" BPM\nEstilo que vai ao gerador: "+finalStyle(d)+"\n\nModelo: "+CR.model+" · Modo: "+modo+"\nGera 2 versões e desconta créditos da sua conta Kie.ai.\nConfira o preço atual em kie.ai antes de confirmar.\n\nToque OK só se quer pagar este pedido.");
+  const ok=confirm("Criar música PAGA na Kie.ai?\n\nRitmo: "+(d.genreSpace||"—")+" · "+(d.bpm||"—")+" BPM\nEstilo que vai ao gerador: "+finalStyle(d)+"\nVoz: "+(d.instrumental?"só instrumental (sem voz)":voiceLabel(d.vocalType)+" (padrão salvo)")+"\n\nModelo: "+CR.model+" · Modo: "+modo+"\nGera 2 versões e desconta créditos da sua conta Kie.ai.\nConfira o preço atual em kie.ai antes de confirmar.\n\nToque OK só se quer pagar este pedido.");
   if(!ok){ statusEl.className="status"; statusEl.textContent="Cancelado. Nenhum crédito foi usado."; return; }
   creatingSong=true; btn.disabled=true; btn.textContent="⏳ Enviando…"; statusEl.className="status"; statusEl.textContent="Enviando para o Suno…";
   try{
@@ -1508,7 +1543,7 @@ async function createSong(statusEl, btn){
     catch(e){ if(/callback/i.test(e.message)){ body.callBackUrl=location.origin+location.pathname; data=await kieFetch("/createTask",{method:"POST",body:JSON.stringify(body)}); } else throw e; }
     const taskId=data.taskId||data.task_id;
     if(!taskId) throw new Error("A Kie.ai não devolveu o número do pedido. Tente de novo.");
-    const job={ id:taskId, projectId:d.id, title:(d.title||"Faixa Alvathom"), mode:CR.mode, model:CR.model, state:"waiting", createdAt:now(), audios:[], images:[], imported:false };
+    const job={ id:taskId, projectId:d.id, title:(d.title||"Faixa Alvathom"), mode:CR.mode, model:CR.model, voice:d.instrumental?"instrumental_apenas":d.vocalType, state:"waiting", createdAt:now(), audios:[], images:[], imported:false };
     S.jobs.push(job); saveJobs();
     statusEl.className="status ok"; statusEl.textContent="Pedido enviado. A música fica pronta em 1 a 4 minutos. Pode continuar usando o app.";
     pollJob(job);
@@ -1575,7 +1610,7 @@ function renderJobs(){
     const busy=!["success","fail","timeout"].includes(j.state);
     const label= busy ? "⏳ Criando… "+({waiting:"na fila",queuing:"na fila",generating:"gerando"}[j.state]||"") : j.state==="success" ? "✓ Pronta" : j.state==="timeout" ? "Demorou demais" : "✗ Falhou";
     const card=h("article",{class:"take"},
-      h("div",{class:"take-title"},h("strong",{text:j.title}),h("span",{class:"chip"+(j.state==="success"?" ok":j.state==="fail"?" bad":""),text:label}),h("span",{class:"small muted",text:new Date(j.createdAt).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+j.model})));
+      h("div",{class:"take-title"},h("strong",{text:j.title}),h("span",{class:"chip"+(j.state==="success"?" ok":j.state==="fail"?" bad":""),text:label}),h("span",{class:"small muted",text:new Date(j.createdAt).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+j.model+(j.voice?" · 🎤 "+voiceLabel(j.voice):"")})));
     if(j.err) card.append(h("p",{class:"small",style:"color:var(--bad)",text:j.err}));
     if(j.state==="success"){
       j.audios.forEach((u,i)=>card.append(h("div",{class:"row",style:"flex-direction:column;align-items:stretch"},
@@ -1594,6 +1629,25 @@ function renderJobs(){
 function seg(options, cur, onpick){
   return h("div",{class:"seg",role:"tablist"}, options.map(([v,l])=>h("button",{type:"button",role:"tab","aria-selected":String(cur===v),onclick:()=>onpick(v)},l)));
 }
+function voicePicker(d){
+  /* A voz padrão salva manda: projeto antigo com outra voz entra na padrão
+     ao abrir o Criar. O "só instrumental" marcado à mão continua valendo. */
+  const atual=defaultVoice();
+  if(d.vocalType!==atual){
+    const eraInstrumental=d.vocalType==="instrumental_apenas";
+    d.vocalType=atual;
+    if(atual==="instrumental_apenas") d.instrumental=true;
+    else if(eraInstrumental) d.instrumental=false;
+    saveDraftSoon();
+  }
+  const sel=h("select",{id:"f-voiceDefault","aria-label":"Voz padrão das músicas",onchange:e=>{
+    setDefaultVoice(e.target.value,d); saveDraftSoon();
+    toast("Voz padrão salva: "+voiceLabel(d.vocalType)); render();
+  }}, Object.entries(VOCALS).map(([k,v])=>h("option",{value:k,text:v[0],selected:atual===k})));
+  return h("section",{class:"panel",id:"voice-picker"},
+    h("label",{class:"f",for:"f-voiceDefault"},"🎤 Voz padrão das músicas (salva neste aparelho)",sel),
+    h("p",{class:"small muted",text:(d.instrumental&&atual!=="instrumental_apenas"?"Agora está marcado só instrumental: escolher uma voz aqui desliga o instrumental. ":"")+"Vale para esta música e para as próximas — troque quando quiser. No Personalizado o app também manda masculino/feminino ao Suno; dueto e coral vão descritos no estilo. É perfil genérico do gerador, não clonagem de voz de pessoa real."}));
+}
 function roomMusico(root){
   const d=curDraft();
   // Com letra pronta, o modo certo é Personalizado (usa título+estilo+letra do Carlos).
@@ -1603,7 +1657,8 @@ function roomMusico(root){
   const wrap=h("div",{class:"wrap",style:"gap:16px"},
     head("Sala 2 · Criar","Criar música","Descreva a ideia ou use a sua letra e toque em Criar música. Cada pedido gera 2 versões, que vão direto para Takes."),
     seg([["kie","Suno (Kie.ai)"],["kaggle","Grátis (Kaggle)"],["manual","Manual"]],CR.engine,setCR("engine","alv.engine")),
-    rhythmPicker());
+    rhythmPicker(),
+    voicePicker(d));
   wrap.append(sentinelaPanel());
   root.append(wrap);
   if(CR.engine==="kie") kieRoom(wrap,d,setCR);
@@ -1632,7 +1687,7 @@ function kieRoom(wrap,d,setCR){
   const st=h("div",{class:"status",id:"create-status"});
   const go_=h("button",{class:"primary",type:"button",id:"create-song-btn",style:"width:100%;justify-content:center;min-height:52px;font-size:16px"},"✦ Criar música");
   go_.onclick=()=>createSong(st,go_);
-  const inst=h("input",{type:"checkbox",id:"f-instr",checked:!!d.instrumental,onchange:e=>{d.instrumental=e.target.checked; saveDraftSoon(); render();}});
+  const inst=h("input",{type:"checkbox",id:"f-instr",checked:!!d.instrumental,onchange:e=>{ d.instrumental=e.target.checked; if(!d.instrumental && d.vocalType==="instrumental_apenas") setDefaultVoice("voz_masculina_madura",d); saveDraftSoon(); render(); }});
   const panel=h("section",{class:"panel"},
     h("p",{class:"status ok",text:"Chave ligada ✓ Próximo passo: confira título, estilo e letra abaixo e toque em ✦ Criar música. O app pede confirmação antes de gastar."}),
     seg([["simples","Simples"],["custom","Personalizado"]],CR.mode,setCR("mode","alv.mode")));
@@ -1640,7 +1695,7 @@ function kieRoom(wrap,d,setCR){
     panel.append(
       areaWithMic("Descreva sua música","idea",{rows:4,ph:"Ex.: descreva tema, voz (masculina/feminina) e refrão, no ritmo escolhido acima"}),
       field("Estilo","genreSpace","select",{options:GENRES}),
-      h("p",{class:"small muted",text:"No modo Simples o Suno escreve a letra sozinho. Para pedir voz masculina ou feminina aqui, escreva na descrição (ex.: \"voz masculina\"). O botão de voz só existe no Personalizado."}));
+      h("p",{class:"small muted",text:"No modo Simples o Suno escreve a letra sozinho. A voz é a escolhida acima, em 🎤 Voz padrão das músicas."}));
   } else {
     const aiSt=h("div",{class:"status",id:"ai-status"});
     const bAI=h("button",{type:"button"},"✦ Escrever letra com IA");
@@ -1655,8 +1710,6 @@ function kieRoom(wrap,d,setCR){
   }
   panel.append(
     h("label",{class:"row small",for:"f-instr",style:"font-weight:600"},inst,"Só instrumental (sem voz)"),
-    (d.instrumental||CR.mode==="simples")?null:h("div",{class:"f"},h("span",{class:"small",style:"font-weight:600;color:var(--muted)",text:"Voz (só no Personalizado)"}),
-      seg([["","Automática"],["m","Masculina"],["f","Feminina"]],CR.gender,setCR("gender","alv.gender"))),
     h("details",null,h("summary",{text:"Modelo do Suno: "+CR.model}),
       seg([["V6_1","V6.1 (novo · voz clara/dueto)"],["V6_1_WILD","V6.1 Wild (novo · ousado)"],["V6","V6"],["V6_MINI","V6 Mini (mais barato)"],["V6_WILD","V6 Wild (ousado)"]],CR.model,setCR("model","alv.model")),
       h("p",{class:"small muted",text:"V6.1: pronúncia mais clara e troca de voz no dueto mais fiel às instruções [colchetes] da letra. V6.1 Wild: mais variação entre versões, menos previsível. Confira o preço do modelo em kie.ai antes de confirmar — a confirmação mostra o modelo escolhido."})),
@@ -2545,7 +2598,8 @@ async function uploadMusicas(files, asVersionOf){
     toast("✓ "+rec.code+" V"+version+" — "+rec.title);
   }
   if(ok && S.tab==="musicas") render();
-  if(novas.length && driveConnected() && !isLocked()){
+  if(novas.length && !driveConnected()) scheduleAutoSyncDrive("musica-nova",800,true);
+  if(novas.length && driveConnected() && !DRIVE.lockedOut){
     toast("☁️ Enviando para o Drive…");
     (async()=>{ let e=0; for(const m of novas){ try{ await syncMusicaDrive(m); }catch{ e++; } }
       toast(e?"⚠️ "+e+" música(s) não subiram — Configurações → Sincronizar agora":"☁️ Na nuvem ✓ toca no notebook também");
@@ -2553,7 +2607,7 @@ async function uploadMusicas(files, asVersionOf){
   }
   return ok;
 }
-let musSaveT; function saveMusSoon(m){ m.updatedAt=now(); clearTimeout(musSaveT); musSaveT=setTimeout(()=>dbPut("musicas",m),400); }
+let musSaveT; function saveMusSoon(m){ m.updatedAt=now(); clearTimeout(musSaveT); musSaveT=setTimeout(()=>{ dbPut("musicas",m); scheduleAutoSyncDrive("edicao",6000); },400); }
 
 /* ----- NUVEM DRIVE PRIVADA (Fase 1B, 14/12/2026) -----
    Google Drive da conta do Carlos, escopo mínimo drive.file: o app só
@@ -2565,7 +2619,8 @@ let musSaveT; function saveMusSoon(m){ m.updatedAt=now(); clearTimeout(musSaveT)
    Sobe: áudio + letra.txt + capa + ficha.json por música.
    Baixa: no notebook, "Sincronizar agora" traz as músicas e toca. */
 const DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file";
-const DRIVE={token:"",exp:0,rootId:"",busy:false,last:"",status:""};
+const DRIVE={token:"",exp:0,rootId:"",busy:false,last:"",status:"",lockedOut:false,autoTimer:0,autoLastTry:0,autoSilentFailAt:0,pending:false};
+const driveAutoOn=()=>lsGet("alv.driveAuto")==="1"; /* ligado após 1ª conexão manual; Desconectar desliga */
 const driveClientId=()=>lsGet("alv.driveClientId").trim();
 const driveConnected=()=>!!DRIVE.token && Date.now()<DRIVE.exp;
 function driveClearToken(){ DRIVE.token=""; DRIVE.exp=0; DRIVE.rootId=""; }
@@ -2581,20 +2636,25 @@ function loadGis(){
     document.head.append(s);
   });
 }
-async function connectDrive(){
-  if(isLocked()||!hasPin()){ requireUnlock(()=>connectDrive()); return; }
+async function connectDrive(opts){
+  const silent=!!opts?.silent; /* automático: sem confirm/toast; só após conexão manual anterior */
+  if((isLocked()||!hasPin()) && !silent){ requireUnlock(()=>connectDrive()); return false; }
+  if(driveConnected()) return true;
   const cid=driveClientId();
   if(!/\.apps\.googleusercontent\.com$/.test(cid)){
-    driveSetStatus("Falta colar o Client ID do Google (termina em .apps.googleusercontent.com). Veja o passo a passo abaixo.");
-    toast("Cole o Client ID do Drive nas Configurações"); return;
+    if(!silent){ driveSetStatus("Falta colar o Client ID do Google (termina em .apps.googleusercontent.com). Veja o passo a passo abaixo.");
+      toast("Cole o Client ID do Drive nas Configurações"); }
+    return false;
   }
-  const days=daysSinceBackup();
-  const aviso=(days===null||days>=7)
-    ? "⚠️ BACKUP PRIMEIRO: "+(days===null?"você ainda não fez backup neste aparelho.":"faz "+days+" dias sem backup.")+"\n\nAntes de ligar a nuvem, faça Catálogo → Backup com áudios e guarde o arquivo. A nuvem é cópia extra, não substitui o backup.\n\nJá fez o backup com áudios e quer conectar o Drive mesmo assim?"
-    : "Conectar seu Google Drive privado?\n\nO app só enxerga a pasta que ele mesmo criar (Alvathom Estúdio). Nada fica público. Grátis, sem cartão.\n\nContinuar?";
-  if(!confirm(aviso)){ driveSetStatus("Conexão cancelada. Faça o backup com áudios primeiro (Catálogo → Backup)."); return; }
+  if(!silent){
+    const days=daysSinceBackup();
+    const aviso=(days===null||days>=7)
+      ? "⚠️ BACKUP PRIMEIRO: "+(days===null?"você ainda não fez backup neste aparelho.":"faz "+days+" dias sem backup.")+"\n\nAntes de ligar a nuvem, faça Catálogo → Backup com áudios e guarde o arquivo. A nuvem é cópia extra, não substitui o backup.\n\nJá fez o backup com áudios e quer conectar o Drive mesmo assim?"
+      : "Conectar seu Google Drive privado?\n\nO app só enxerga a pasta que ele mesmo criar (Alvathom Estúdio). Nada fica público. Grátis, sem cartão.\n\nContinuar?";
+    if(!confirm(aviso)){ driveSetStatus("Conexão cancelada. Faça o backup com áudios primeiro (Catálogo → Backup)."); return false; }
+  }
   try{
-    driveSetStatus("Abrindo o login do Google… escolha a conta da empresa (studio.alvathom.music@gmail.com).");
+    if(!silent) driveSetStatus("Abrindo o login do Google… escolha a conta da empresa (studio.alvathom.music@gmail.com).");
     await loadGis();
     await new Promise((res,rej)=>{
       const client=google.accounts.oauth2.initTokenClient({
@@ -2605,24 +2665,32 @@ async function connectDrive(){
         },
         error_callback:e=>rej(new Error(e?.type||"login")),
       });
-      client.requestAccessToken({prompt:"select_account"});
+      /* manual: escolhe a conta. automático: prompt vazio tenta reusar a
+         autorização já dada; o navegador/Google pode barrar sem toque —
+         nesse caso falha em silêncio e o botão Conectar continua valendo. */
+      client.requestAccessToken(silent?{prompt:""}:{prompt:"select_account"});
     });
-    DRIVE.last=now();
+    DRIVE.last=now(); DRIVE.autoSilentFailAt=0;
+    lsSet("alv.driveAuto","1"); /* daqui em diante tenta sozinho neste aparelho */
     driveSetStatus("Drive conectado ✓ Sincronizando suas músicas…");
-    toast("☁️ Drive conectado");
-    await syncDriveAll();
+    if(!silent) toast("☁️ Drive conectado");
+    await syncDriveAll(silent?{auto:true}:undefined);
     if(S.cfg) render();
+    return true;
   }catch(e){
     driveClearToken();
-    driveSetStatus("Não deu para conectar ("+(e.message||"erro")+"). Confira: Client ID certo, origem https://carlosrim.github.io liberada no Google Cloud e seu e-mail como usuário de teste. Nada foi enviado.");
+    if(silent){ DRIVE.autoSilentFailAt=Date.now();
+      driveSetStatus("Automático aguardando: o Google não reconectou sozinho agora. Toque em Conectar Drive uma vez; depois ele volta a tentar ao abrir/voltar ao app."); }
+    else driveSetStatus("Não deu para conectar ("+(e.message||"erro")+"). Confira: Client ID certo, origem https://carlosrim.github.io liberada no Google Cloud e seu e-mail como usuário de teste. Nada foi enviado.");
+    return false;
   }
 }
 function disconnectDrive(){
   if(DRIVE.token && window.google?.accounts?.oauth2?.revoke){
     try{ google.accounts.oauth2.revoke(DRIVE.token,()=>{}); }catch{}
   }
-  driveClearToken();
-  driveSetStatus("Drive desconectado neste aparelho. As músicas continuam no Drive e neste aparelho.");
+  driveClearToken(); lsSet("alv.driveAuto","");
+  driveSetStatus("Drive desconectado neste aparelho (automático desligado). As músicas continuam no Drive e neste aparelho.");
   toast("Drive desconectado");
   if(S.cfg) render();
 }
@@ -2675,7 +2743,7 @@ function driveFicha(m){
   return {...rest,cloud:"nuvem",app:"Alvathom Estúdio Music",fichaVersion:1};
 }
 async function syncMusicaDrive(m){
-  if(!driveConnected()||isLocked()||!m.blob) return false;
+  if(!driveConnected()||DRIVE.lockedOut||!m.blob) return false;
   m.cloud="enviando"; await dbPut("musicas",m);
   try{
     const root=await driveRoot();
@@ -2744,10 +2812,10 @@ async function downloadDriveMusicas(){
   }
   return {baixadas,atualizadas};
 }
-async function syncDriveAll(){
-  if(DRIVE.busy) return;
-  if(!driveConnected()){ driveSetStatus("Drive não conectado. Toque em Conectar Drive."); return; }
-  if(isLocked()||!hasPin()){ requireUnlock(()=>syncDriveAll()); return; }
+async function syncDriveAll(opts){
+  if(DRIVE.busy){ DRIVE.pending=true; return false; }
+  if(!driveConnected()){ driveSetStatus("Drive não conectado. Toque em Conectar Drive."); return false; }
+  if((isLocked()||!hasPin()) && !opts?.auto){ requireUnlock(()=>syncDriveAll()); return false; }
   DRIVE.busy=true;
   try{
     driveSetStatus("☁️ Sincronizando: baixando o que falta neste aparelho…");
@@ -2764,9 +2832,44 @@ async function syncDriveAll(){
     if(S.tab==="musicas") render();
   }catch(e){
     driveSetStatus("⚠️ Não deu para sincronizar: "+(e.message||"erro")+". Suas músicas locais estão intactas; tente de novo com internet.");
-  }finally{ DRIVE.busy=false; }
+  }finally{ DRIVE.busy=false;
+    if(DRIVE.pending){ DRIVE.pending=false; setTimeout(()=>autoSyncDrive("fila",true),800); } }
+  return true;
 }
-addEventListener("online",()=>{ if(driveConnected()&&!isLocked()) syncDriveAll(); });
+/* ----- SINCRONIZAÇÃO AUTOMÁTICA (v14, 16/12/2026) -----
+   Gatilhos: abrir o app, desbloquear, voltar à aba/app (visibility/focus/
+   pageshow), internet voltar, música nova/edição e a cada 3 min com o app
+   aberto e visível. Assim, música que subiu do notebook aparece no celular
+   ao abrir/voltar — sem tocar em Sincronizar.
+   A sala Músicas não é protegida por PIN, então o automático roda ao abrir
+   mesmo sem desbloquear; "Bloquear agora" (explícito) pausa até desbloquear.
+   Travas: nunca pede PIN sozinho, nunca sincroniza offline/oculto/bloqueado,
+   no máximo 1 tentativa a cada 45 s (force ignora p/ música nova/desbloqueio)
+   e reconexão silenciosa no máximo 1x a cada 10 min se o Google barrar.
+   Token continua só na memória (some ao recarregar/bloquear): por isso a
+   reconexão automática depende do Google aceitar reusar a autorização;
+   se barrar, 1 toque em Conectar Drive resolve e o automático retoma. */
+const AUTO_SYNC_MIN_MS=45000, AUTO_SYNC_EVERY_MS=180000, AUTO_SILENT_RETRY_MS=600000;
+function scheduleAutoSyncDrive(reason,delay,force){
+  clearTimeout(DRIVE.autoTimer);
+  DRIVE.autoTimer=setTimeout(()=>autoSyncDrive(reason,force),delay||0);
+}
+async function autoSyncDrive(reason,force){
+  if(document.hidden||!navigator.onLine||DRIVE.lockedOut) return false;
+  const agora=Date.now();
+  if(!force && agora-DRIVE.autoLastTry<AUTO_SYNC_MIN_MS) return false;
+  if(DRIVE.busy){ DRIVE.pending=true; return false; }
+  DRIVE.autoLastTry=agora;
+  if(driveConnected()) return syncDriveAll({auto:true});
+  if(!driveAutoOn()) return false; /* nunca conectou (ou desconectou): não incomoda */
+  if(DRIVE.autoSilentFailAt && agora-DRIVE.autoSilentFailAt<AUTO_SILENT_RETRY_MS) return false;
+  return connectDrive({silent:true}); /* conecta e já sincroniza */
+}
+addEventListener("online",()=>scheduleAutoSyncDrive("online",1000,true));
+addEventListener("focus",()=>scheduleAutoSyncDrive("focus",600));
+addEventListener("pageshow",()=>scheduleAutoSyncDrive("pageshow",600));
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) scheduleAutoSyncDrive("visibility",600); });
+setInterval(()=>{ if(!document.hidden) autoSyncDrive("periodico"); },AUTO_SYNC_EVERY_MS);
 function drivePanel(){
   const inp=h("input",{type:"text",id:"driveClientId",autocomplete:"off",spellcheck:"false",
     placeholder:"Cole o Client ID (…apps.googleusercontent.com)",value:driveClientId()});
@@ -2776,10 +2879,10 @@ function drivePanel(){
   return h("div",null,
     h("div",{class:"menu-sep"}),
     h("h3",{text:"☁️ Nuvem Drive privada (grátis)"}),
-    h("p",{class:"small muted",text:"Suas músicas sobem para a pasta privada “Alvathom Estúdio” no seu Google Drive e baixam no notebook pelo mesmo app — toca sem o celular, tipo Spotify. Escopo mínimo: o app só enxerga o que ele mesmo criou. Nada público, sem custo, sem cartão."}),
+    h("p",{class:"small muted",text:"Automático depois da 1ª conexão neste aparelho: sincroniza ao abrir o app, ao voltar a ele, a cada 3 min com o app aberto e quando entra música nova. Música feita no notebook aparece aqui ao abrir/voltar (com internet; “Bloquear agora” pausa o automático). Suas músicas ficam na pasta privada “Alvathom Estúdio” no seu Google Drive — toca sem o celular, tipo Spotify. Escopo mínimo: o app só enxerga o que ele mesmo criou. Nada público, sem custo, sem cartão."}),
     h("p",{class:"small",text:"⚠️ Backup primeiro: antes de ligar, faça Catálogo → Backup com áudios. A nuvem é cópia extra."}),
     h("div",{class:"row"},
-      h("span",{class:"chip "+(driveConnected()?"ok":""),text:driveConnected()?"☁️ Drive conectado":"Drive não conectado"}),
+      h("span",{class:"chip "+(driveConnected()?"ok":""),text:driveConnected()?"☁️ Drive conectado · automático ligado":(driveAutoOn()?"☁️ Automático ligado · aguardando reconexão":"Drive não conectado")}),
       h("span",{class:"chip",text:"☁️ "+naNuvem+" na nuvem · "+pend+" só local · "+cont.total+" no total"})),
     h("label",{class:"f",for:"driveClientId"},"Client ID do Google (uma vez por aparelho)",inp),
     h("div",{class:"row"},
@@ -2792,7 +2895,7 @@ function drivePanel(){
         ? h("button",{type:"button",class:"primary",onclick:()=>syncDriveAll()},"☁️ Sincronizar agora")
         : h("button",{type:"button",class:"primary",onclick:()=>connectDrive()},"☁️ Conectar Drive"),
       driveConnected()?h("button",{type:"button",class:"ghost danger",onclick:disconnectDrive},"Desconectar"):null),
-    h("p",{class:"small muted",id:"driveStatus",text:DRIVE.status||(driveConnected()?"Conectado. Música nova sobe sozinha; no notebook, conecte e toque Sincronizar agora.":"Sem Client ID ainda? Siga o passo a passo abaixo (grátis, 5 min, uma vez só).")}),
+    h("p",{class:"small muted",id:"driveStatus",text:DRIVE.status||(driveConnected()?"Conectado e automático: abrir/voltar ao app já confere a nuvem; música nova sobe sozinha.":driveAutoOn()?"Automático ligado neste aparelho. Se o Google não reconectar sozinho, toque Conectar Drive uma vez.":"Sem Client ID ainda? Siga o passo a passo abaixo (grátis, 5 min, uma vez só).")}),
     h("details",null,h("summary",{text:"Passo a passo: criar o Client ID grátis (uma vez só)"}),
       h("ol",{class:"small muted",style:"padding-left:20px;line-height:1.7"},
         h("li",{text:"No notebook, entre em console.cloud.google.com com studio.alvathom.music@gmail.com. Se pedir cartão/faturamento, PARE e avise — não precisa."}),
@@ -2802,7 +2905,7 @@ function drivePanel(){
         h("li",{text:"Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web → nome App Estúdio."}),
         h("li",{text:"Origens JavaScript autorizadas: adicione https://carlosrim.github.io → Criar."}),
         h("li",{text:"Copie o Client ID, cole aqui em cima, Salvar → Conectar Drive → escolha a conta da empresa."}),
-        h("li",{text:"No notebook: abra o mesmo app, crie seu PIN, cole o mesmo Client ID, conecte a mesma conta e Sincronizar agora. As músicas baixam e tocam lá."}))));
+        h("li",{text:"No notebook: abra o mesmo app, crie seu PIN, cole o mesmo Client ID e conecte a mesma conta uma vez. Depois disso, nos dois aparelhos, abrir/voltar ao app sincroniza sozinho."}))));
 }
 
 
@@ -3406,6 +3509,7 @@ async function loadAll(){
   if(!S.drafts.find(d=>d.id===S.cur)) S.cur=S.drafts.slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""))[0].id;
   await askPersist();
   render(); restorePlayer();
+  scheduleAutoSyncDrive("abertura",1200,true); /* abriu o app: confere a nuvem sozinho */
   const days=daysSinceBackup(), hasWork=S.takes.some(t=>!t.demo)||S.drafts.length>1;
   if(hasWork && (days===null||days>=7)) setTimeout(()=>toast(days===null?"Você ainda não fez backup. Vá em Catálogo → Backup.":"Faz "+days+" dias sem backup. Vá em Catálogo → Backup."),1200);
 })();
