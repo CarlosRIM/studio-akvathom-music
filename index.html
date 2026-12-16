@@ -207,9 +207,10 @@ button[data-mus-play].on{outline:2px solid var(--brass)}
 .pin-card{width:min(100%,420px);max-height:92vh;overflow-y:auto;background:var(--panel);border:1px solid rgba(217,178,111,.45);
   border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .pin-card input{font-size:22px;letter-spacing:.35em;text-align:center;min-height:56px}
-/* biblioteca visual + Canta Comigo */
-nav.tabs .in{grid-template-columns:repeat(8,1fr)}
-nav.tabs button{font-size:9.5px;padding-inline:1px}
+/* biblioteca visual + Canta Comigo · v16: 10 salas (Jingles + DJ Mixer) */
+nav.tabs .in{grid-template-columns:repeat(10,1fr)}
+nav.tabs button{font-size:8.5px;padding-inline:0}
+nav.tabs button svg{width:18px;height:18px}
 .lib-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (min-width:560px){.lib-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .lib-card{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -308,9 +309,10 @@ const lsSet = (k,v) => { try{ v ? localStorage.setItem(k,v) : localStorage.remov
 /* Versão do app (mostrada em ⚙ Configurações). Subir a cada publicação:
    v11 = 20 melhorias · v12 = Suno V6.1/V6.1 Wild · v13 = versões nas Configurações
    v14 = nuvem automática (abrir/voltar/música nova).
-   v15 = voz padrão salva + seletor de voz sempre no Criar. */
-const APP_VERSION="v15", APP_VERSION_DATA="16/12/2026";
-const APP_VERSION_NOTA="Voz padrão salva neste aparelho, com seletor para trocar em toda música";
+   v15 = voz padrão salva + seletor de voz sempre no Criar.
+   v16 = sala Jingles (empresas) + sala DJ Mixer com efeitos sonoros. */
+const APP_VERSION="v16", APP_VERSION_DATA="16/12/2026";
+const APP_VERSION_NOTA="Nova sala Jingles para empresas e DJ Mixer com 2 decks, crossfader e efeitos sonoros";
 
 /* ---------- mapa de vozes ---------- */
 /* [rótulo, descrição enviada no estilo, vocal_gender da Kie: m/f/""]
@@ -827,7 +829,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
    Guardamos só sal + hash (PBKDF2), nunca o PIN. É uma trava local contra
    acesso casual no celular — não é segurança de servidor e não criptografa
    os dados guardados no navegador. */
-const PROTECTED_TABS = new Set(["catalogo","pro","parceiros"]);
+const PROTECTED_TABS = new Set(["catalogo","pro","parceiros","jingles"]);
 const PIN_LS = "alv.pin.v1";
 let pinPending = null; // ação a executar depois de desbloquear/criar o PIN
 const pinRecord = () => { try{ const r=JSON.parse(lsGet(PIN_LS)); return r && r.salt && r.hash ? r : null; }catch{ return null; } };
@@ -928,7 +930,8 @@ const MENU_DESC = {
   escritor:"Da ideia à letra pronta", musico:"Criar música (Suno, Kaggle ou manual)",
   musicas:"Biblioteca com capas: subir e ouvir", cantacomigo:"Karaokê da família com suas músicas", takes:"Comparar versões da faixa",
   lapidador:"Cortar e melhorar o áudio", catalogo:"Faixas finais, ISRC, capas e backup 🔒",
-  pro:"Agentes, lançamento e direitos 🔒",
+  pro:"Agentes, lançamento e direitos 🔒", jingles:"Jingle para empresas: briefing, letra e prompt 🔒",
+  dj:"Mixer DJ: 2 decks, crossfader e efeitos sonoros",
   parceiros:"Origens, parceiros, conversão e comissão 🔒"
 };
 function closeMenu(){ S.menu=false; const d=$("#menuDrawer"); if(d){ d.hidden=true; d.textContent=""; } $("#menuBtn")?.setAttribute("aria-expanded","false"); }
@@ -1111,10 +1114,12 @@ addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); } });
 const TABS = [
   ["escritor","Escritor",'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
   ["musico","Criar",'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
+  ["jingles","Jingles",'<path d="M3 11v3l4 1 2 5h2l-2-5 9 4V5L7 10H3z"/><path d="M18 9a4 4 0 0 1 0 6"/>'],
   ["musicas","Músicas",'<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'],
   ["cantacomigo","Canta",'<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'],
   ["takes","Takes",'<path d="M3 6h18M3 12h18M3 18h12"/>'],
   ["lapidador","Lapidador",'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'],
+  ["dj","DJ Mixer",'<circle cx="7" cy="7" r="4"/><circle cx="17" cy="7" r="4"/><path d="M4 21v-4M12 21v-7M20 21v-4M2 17h4M10 14h4M18 17h4"/>'],
   ["catalogo","Catálogo",'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'],
   ["pro","PRO",'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],
 ];
@@ -1146,10 +1151,10 @@ function render(){
   if(S.cfg && !isLocked() && hasPin()) room.append(h("div",{class:"wrap",style:"margin-bottom:16px"},cfgPanel()));
   else if(S.cfg){ S.cfg=false; }
   if(PROTECTED_TABS.has(S.tab) && (isLocked() || !hasPin())){
-    room.append(lockedPanel({catalogo:"Catálogo",pro:"PRO",parceiros:"Resultados"}[S.tab]||"Área")); paintMics(); return;
+    room.append(lockedPanel({catalogo:"Catálogo",pro:"PRO",parceiros:"Resultados",jingles:"Jingles"}[S.tab]||"Área")); paintMics(); return;
   }
-  if(!curDraft() && S.tab!=="musicas" && S.tab!=="cantacomigo" && S.tab!=="parceiros"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
-  ({escritor:roomEscritor,musico:roomMusico,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,catalogo:roomCatalogo,pro:roomPro,parceiros:roomParceiros})[S.tab](room);
+  if(!curDraft() && S.tab!=="musicas" && S.tab!=="cantacomigo" && S.tab!=="parceiros" && S.tab!=="jingles" && S.tab!=="dj"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
+  ({escritor:roomEscritor,musico:roomMusico,jingles:roomJingles,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,dj:roomDj,catalogo:roomCatalogo,pro:roomPro,parceiros:roomParceiros})[S.tab](room);
   paintMics();
 }
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
@@ -1166,6 +1171,307 @@ function areaWithMic(label,key,opts){
   return h("div",{class:"f",style:"display:flex;flex-direction:column;gap:6px"},
     h("div",{class:"labelbar"},h("label",{for:"f-"+key,class:"small",style:"font-weight:600;color:var(--muted)",text:label}),h("div",{class:"row"},...(opts.extra||[]),micButton(key))),
     ta, h("div",{class:"partial",id:"partial-"+key}));
+}
+
+
+/* ---------- SALA JINGLES (empresas) ---------- */
+const JG_ESTILOS={
+  pop:["Pop animado (rádio e redes)","Brazilian pop jingle, acoustic guitar, piano, light percussion, claps, cheerful family commercial",112,"Pop brasileiro"],
+  sertanejo:["Sertanejo universitário","Brazilian sertanejo universitario jingle, acoustic guitar, accordion, pop drums, catchy singalong chorus",128,"Sertanejo universitário"],
+  pagode:["Pagode / samba rock","Brazilian pagode samba rock jingle, cavaquinho, pandeiro, bass groove, joyful chorus",100,"Samba rock"],
+  funk:["Funk / batidão leve","Brazilian funk pop jingle, light beat, deep bass, synth hooks, energetic chant chorus",130,"Funk carioca"],
+  luxo:["Luxo / premium (piano e cordas)","luxury premium jingle, elegant piano, warm strings, soft brushed drums, sophisticated emotional chorus",84,"Pop romântico"],
+  gospel:["Gospel / louvor","Brazilian gospel jingle, piano, choir harmonies, uplifting worship pop, emotional chorus",76,"Louvor e adoração"],
+  rock:["Rock animado","energetic pop rock jingle, electric guitars, driving drums, anthemic chorus",140,"Pop punk"],
+  infantil:["Infantil / família","playful children family jingle, ukulele, xylophone, claps, cute singalong chorus",110,"Pop acústico"]
+};
+const JG_VOZES={feminina:["Feminina animada","voz_feminina_expressiva"],masculina:["Masculina animada","voz_masculina_jovem"],dueto:["Dueto homem + mulher","dueto_masculino_feminino"],coral:["Coral / grupo","coral_groove"]};
+const JG_STATUS=["Rascunho","Letra aprovada","Gerando versões","Mixando","Entregue","Pago"];
+function jgPadrao(){ return {id:"",empresa:"",segmento:"",slogan:"",telefone:"",site:"",cidade:"",publico:"",diferencial:"",pronuncia:"",estilo:"pop",voz:"feminina",duracao:"20",preco:"",status:"Rascunho",letra:"",obs:""}; }
+let JG=(()=>{ try{ return Object.assign(jgPadrao(),JSON.parse(lsGet("alv.jingleForm")||"{}")); }catch{ return jgPadrao(); } })();
+const jgLista=()=>{ try{ return JSON.parse(lsGet("alv.jingles")||"[]"); }catch{ return []; } };
+const jgSalvarForm=()=>lsSet("alv.jingleForm",JSON.stringify(JG));
+function jgLetra(variante){
+  const marca=(JG.pronuncia||JG.empresa||"Sua Empresa").trim(), nome=(JG.empresa||"Sua Empresa").trim();
+  const slogan=(JG.slogan||JG.diferencial||"qualidade e confiança pra você").trim();
+  const seg=(JG.segmento||"").trim(), cid=(JG.cidade||"").trim();
+  const fecha=[JG.telefone?("Chama no "+JG.telefone):"",JG.site||""].filter(Boolean).join(" · ");
+  const dur=Number(JG.duracao)||20;
+  let linhas;
+  if(variante==="emocional") linhas=[
+    "[Intro falado] Tem coisa que a gente sente no coração…",
+    "[Verso] Quando o sonho chama, a gente vai buscar,",
+    seg?("é "+seg+" feito pra te abraçar,"):"é carinho em cada detalhe pra te abraçar,",
+    "[Refrão] "+marca+"! "+slogan+"!",
+    marca+", confiança e realização!",
+    cid?("De "+cid+" pra sua família, com o coração!"):"Pra sua família, com o coração!"];
+  else if(variante==="luxo") linhas=[
+    "[Intro] Um nome… uma assinatura…",
+    "[Verso] Elegância em cada detalhe,",
+    seg?("o melhor em "+seg+", sem igual,"):"excelência que se sente, sem igual,",
+    "[Refrão] "+marca+". "+slogan+".",
+    marca+" — o padrão que você merece.",
+    cid?("Em "+cid+", o seu próximo capítulo começa aqui."):"O seu próximo capítulo começa aqui."];
+  else linhas=[
+    "[Intro falado] Alô, alô, galera! Presta atenção!",
+    "[Verso] "+(seg?("Procurando "+seg+" de verdade?"):"Procurando qualidade de verdade?"),
+    "Achou o lugar certo, pode confiar!",
+    "[Refrão] "+marca+"! "+slogan+"!",
+    marca+", chama que a gente resolve!",
+    cid?("É de "+cid+", é da nossa gente!"):"É da nossa gente, pode chegar!"];
+  if(dur>=30) linhas.splice(3,0,"[Ponte] "+(JG.diferencial||"Atendimento humano, preço justo e aquele cuidado")+"…");
+  if(dur>=60) linhas.push("[Refrão final] "+marca+"! "+marca+"! "+slogan+"!");
+  if(dur<=15) linhas=[linhas[0],linhas[3],linhas[4]];
+  if(fecha) linhas.push("[Fechamento falado] "+fecha);
+  linhas.push("[Assinatura cantada] "+marca+"!");
+  return linhas.join("\n");
+}
+function jgEstiloPrompt(){
+  const e=JG_ESTILOS[JG.estilo]||JG_ESTILOS.pop, v=VOCALS[JG_VOZES[JG.voz]?.[1]]||VOCALS.voz_feminina_expressiva;
+  return e[1]+", "+v[1]+", "+e[2]+" BPM, short commercial jingle about "+(JG.duracao||20)+" seconds, brand name sung clearly and repeated, Portuguese Brazil lyrics, clear diction on brand name "+(JG.pronuncia||JG.empresa||"brand")+", memorable hook in first 3 seconds, phone and website spoken clearly at the end";
+}
+function jgBriefing(){
+  return ["JINGLE — "+(JG.empresa||"Empresa"),"Segmento: "+(JG.segmento||"-"),"Slogan: "+(JG.slogan||"-"),
+  "Telefone/WhatsApp: "+(JG.telefone||"-"),"Site: "+(JG.site||"-"),"Cidade: "+(JG.cidade||"-"),
+  "Público: "+(JG.publico||"-"),"Diferencial: "+(JG.diferencial||"-"),"Pronúncia da marca: "+(JG.pronuncia||JG.empresa||"-"),
+  "Estilo: "+(JG_ESTILOS[JG.estilo]?.[0]||JG.estilo)+" · Voz: "+(JG_VOZES[JG.voz]?.[0]||JG.voz)+" · Duração: "+JG.duracao+"s",
+  "Preço combinado: "+(JG.preco||"a combinar")+" · Status: "+JG.status,"Observações: "+(JG.obs||"-"),"",
+  "LETRA:",""+(JG.letra||jgLetra("animado")),"","PROMPT SUNO/KIE (estilo):",jgEstiloPrompt()].join("\n");
+}
+function roomJingles(root){
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},
+    head("Empresas · Jingles","📣 Jingle para empresas","Briefing rápido → letra com gancho nos 3s, marca repetida e telefone no fechamento → prompt pronto para gerar no Suno/Kie (sala Criar). Nada é gerado nem cobrado sem você tocar."));
+  const campo=(label,key,ph,tipo)=>{ const inp=h("input",{type:tipo||"text",id:"jg-"+key,placeholder:ph||"",value:JG[key]||"",oninput:e=>{JG[key]=e.target.value;jgSalvarForm();}}); return h("label",{class:"f",for:"jg-"+key},label,inp); };
+  const sel=(label,key,opts)=>h("label",{class:"f",for:"jg-"+key},label,
+    h("select",{id:"jg-"+key,onchange:e=>{JG[key]=e.target.value;jgSalvarForm();}},
+      Object.entries(opts).map(([v,o])=>h("option",{value:v,text:Array.isArray(o)?o[0]:o,selected:JG[key]===v}))));
+  wrap.append(h("section",{class:"panel"},
+    h("div",{class:"labelbar"},h("h3",{text:"1 · Briefing da empresa"}),h("span",{class:"chip",text:"salva neste aparelho"})),
+    h("div",{class:"grid"},
+      campo("Nome da empresa *","empresa","Ex.: KEG Melo"), campo("Como pronuncia a marca","pronuncia","Ex.: Kég Mélo"),
+      campo("Segmento","segmento","Ex.: imóveis"), campo("Slogan","slogan","Ex.: Transformando sonhos em lares"),
+      campo("Telefone / WhatsApp","telefone","(11) 90000-0000","tel"), campo("Site","site","empresa.com.br"),
+      campo("Cidade / região","cidade","Ex.: Osasco e região"), campo("Público","publico","Ex.: famílias comprando o 1º lar"),
+      campo("Diferencial","diferencial","Ex.: atendimento humano"), campo("Preço combinado","preco","Ex.: R$ 490")),
+    h("div",{class:"grid"},
+      sel("Estilo musical","estilo",JG_ESTILOS), sel("Voz","voz",JG_VOZES),
+      sel("Duração","duracao",{"15":"15 segundos","20":"20 segundos","30":"30 segundos","60":"60 segundos"}),
+      sel("Status","status",Object.fromEntries(JG_STATUS.map(s=>[s,s])))),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>{ JG=Object.assign(jgPadrao(),{empresa:"KEG Melo",pronuncia:"Kég Mélo",segmento:"imóveis",slogan:"Transformando sonhos em lares",telefone:"(11) 95398-7241",site:"kegmeloimoveis.com.br",cidade:"Osasco e região",publico:"famílias comprando o lar",diferencial:"confiança, carinho e realização",estilo:"pop",voz:"feminina",duracao:"20"}); JG.letra=jgLetra("animado"); jgSalvarForm(); render(); toast("Exemplo KEG Melo carregado"); }},"Carregar exemplo KEG Melo"),
+      h("button",{type:"button",class:"ghost",onclick:()=>{ JG=jgPadrao(); jgSalvarForm(); render(); }},"Limpar / novo jingle"))));
+  const letra=h("textarea",{class:"lyrics",id:"jg-letra",rows:9,placeholder:"Toque numa versão abaixo ou escreva a letra aqui…",oninput:e=>{JG.letra=e.target.value;jgSalvarForm();}});
+  letra.value=JG.letra||"";
+  const gerar=v=>()=>{ if(!JG.empresa.trim()){ toast("Preencha o nome da empresa primeiro"); return; } JG.letra=jgLetra(v); letra.value=JG.letra; jgSalvarForm(); toast("Letra "+v+" gerada — pode editar"); };
+  wrap.append(h("section",{class:"panel"},
+    h("h3",{text:"2 · Letra do jingle (3 climas)"}),
+    h("div",{class:"row"},
+      h("button",{type:"button",class:"primary",onclick:gerar("animado")},"⚡ Animado (gancho)"),
+      h("button",{type:"button",onclick:gerar("emocional")},"❤️ Emocional"),
+      h("button",{type:"button",onclick:gerar("luxo")},"✨ Luxo / premium"),
+      h("button",{type:"button",class:"ghost",onclick:()=>copy(letra.value||jgLetra("animado"))},"Copiar letra")),
+    letra,
+    h("p",{class:"small muted",text:"Regra do jingle: gancho nos primeiros 3 segundos, nome da marca cantado com clareza (use o campo de pronúncia) e telefone/site falados no fechamento."})));
+  wrap.append(h("section",{class:"panel"},
+    h("h3",{text:"3 · Gerar a música (Suno/Kie)"}),
+    h("div",{class:"copybox",text:jgEstiloPrompt()}),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>copy(jgEstiloPrompt())},"Copiar prompt de estilo"),
+      h("button",{type:"button",onclick:()=>copy((letra.value||jgLetra("animado"))+"\n\n--- ESTILO ---\n"+jgEstiloPrompt())},"Copiar letra + estilo"),
+      h("button",{type:"button",class:"primary",onclick:async()=>{
+        if(!JG.empresa.trim()){ toast("Preencha o nome da empresa primeiro"); return; }
+        const e=JG_ESTILOS[JG.estilo]||JG_ESTILOS.pop;
+        const d=newDraft({title:"Jingle "+JG.empresa,idea:jgBriefing(),genreSpace:e[3],bpm:e[2],
+          vocalType:JG_VOZES[JG.voz]?.[1]||"voz_feminina_expressiva",lyrics:letra.value||jgLetra("animado"),
+          stylePrompt:jgEstiloPrompt(),arrangementNotes:"Jingle comercial de "+JG.duracao+"s para "+JG.empresa+". Gancho nos 3s, marca clara ("+(JG.pronuncia||JG.empresa)+"), telefone/site no fechamento."});
+        S.drafts.push(d); await dbPut("drafts",d); S.cur=d.id; lsSet("alv.cur",S.cur); go("musico");
+        toast("Projeto do jingle criado na sala Criar");
+      }},"🎵 Criar projeto na sala Criar")),
+    h("p",{class:"small muted",text:"Na sala Criar, gere pelo Suno (Kie.ai) conferindo o saldo antes — cada geração custa crédito e traz 2 versões. Escolha a melhor, lapide no Lapidador e entregue MP3 + WAV."})));
+  wrap.append(h("section",{class:"panel"},
+    h("h3",{text:"4 · Vender e entregar"}),
+    h("ol",{class:"steps small"},
+      h("li",{text:"Mande a letra e aprove com o cliente antes de gerar (evita gastar crédito à toa)."}),
+      h("li",{text:"Gere 2 versões, escolha com o cliente e ajuste pronúncia da marca se precisar."}),
+      h("li",{text:"Entregue MP3 (WhatsApp/redes) + WAV (rádio/vídeo) e combine por escrito onde pode usar e por quanto tempo."}),
+      h("li",{text:"Receba 50% para começar e 50% na entrega, igual aos sites."})),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>copy("Olá! Sou o Carlos, da Alvathom Music. Faço jingle profissional para empresas: letra com o nome da sua marca, telefone e site cantados, pronto para WhatsApp, redes sociais e vídeo. Posso te mandar uma prévia da letra sem compromisso?")},"Copiar mensagem de venda (WhatsApp)"),
+      h("button",{type:"button",onclick:()=>saveFile("jingle-"+(JG.empresa||"empresa").replace(/[^\p{L}\p{N} _-]/gu,"")+".txt",jgBriefing())},"⤓ Baixar briefing + letra (.txt)"),
+      h("button",{type:"button",class:"primary",onclick:()=>{
+        if(!JG.empresa.trim()){ toast("Preencha o nome da empresa primeiro"); return; }
+        const lista=jgLista(); const item={...JG,id:JG.id||uid(),letra:letra.value||JG.letra,updatedAt:now()};
+        const i=lista.findIndex(x=>x.id===item.id); if(i>=0) lista[i]=item; else lista.unshift(item);
+        JG.id=item.id; lsSet("alv.jingles",JSON.stringify(lista)); jgSalvarForm(); render(); toast("Jingle salvo na lista");
+      }},"💾 Salvar na minha lista"))));
+  const lista=jgLista();
+  wrap.append(h("section",{class:"panel"},
+    h("div",{class:"labelbar"},h("h3",{text:"Meus jingles ("+lista.length+")"}),h("span",{class:"chip",text:"neste aparelho"})),
+    lista.length?lista.map(j=>h("div",{class:"take"},
+      h("div",{class:"take-title"},h("strong",{text:"📣 "+(j.empresa||"Sem nome")}),
+        h("span",{class:"chip",text:j.status||"Rascunho"}),
+        j.preco?h("span",{class:"chip brass",text:j.preco}):null,
+        h("span",{class:"chip",text:(j.duracao||20)+"s · "+(JG_ESTILOS[j.estilo]?.[0]||j.estilo||"")})),
+      h("div",{class:"row"},
+        h("button",{type:"button",onclick:()=>{ JG=Object.assign(jgPadrao(),j); jgSalvarForm(); render(); window.scrollTo(0,0); }},"Abrir / editar"),
+        h("button",{type:"button",class:"ghost",onclick:()=>{ const l=jgLista(); l.unshift({...j,id:uid(),empresa:(j.empresa||"")+" (cópia)",status:"Rascunho"}); lsSet("alv.jingles",JSON.stringify(l)); render(); }},"Duplicar"),
+        h("button",{type:"button",class:"ghost danger",onclick:()=>{ lsSet("alv.jingles",JSON.stringify(jgLista().filter(x=>x.id!==j.id))); render(); toast("Jingle apagado da lista"); }},"Apagar"))))
+    :h("div",{class:"empty",text:"Nenhum jingle salvo ainda. Preencha o briefing e toque em “Salvar na minha lista”."})));
+  root.append(wrap);
+}
+
+/* ---------- SALA DJ MIXER + EFEITOS ---------- */
+const DJ={ cross:0, master:0.9, echo:false, graph:false, noise:null, taps:[], metro:null,
+  decks:{ A:{audio:new Audio(),vol:0.9,rate:1,filter:18000,label:"",src:""},
+          B:{audio:new Audio(),vol:0.9,rate:1,filter:18000,label:"",src:""} } };
+for(const d of Object.values(DJ.decks)){ d.audio.preload="metadata"; d.audio.loop=false; }
+function djEnsure(){
+  const ctx=getCtx(); if(ctx.state==="suspended") ctx.resume();
+  if(DJ.graph) return ctx;
+  DJ.masterGain=ctx.createGain(); DJ.masterGain.gain.value=DJ.master;
+  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-3; comp.ratio.value=12;
+  DJ.masterGain.connect(comp); comp.connect(ctx.destination);
+  DJ.fxGain=ctx.createGain(); DJ.fxGain.gain.value=0.9; DJ.fxGain.connect(DJ.masterGain);
+  DJ.echoSend=ctx.createGain(); DJ.echoSend.gain.value=0;
+  const delay=ctx.createDelay(1); delay.delayTime.value=0.28;
+  const fb=ctx.createGain(); fb.gain.value=0.35;
+  const wet=ctx.createGain(); wet.gain.value=0.5;
+  DJ.echoSend.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(DJ.masterGain);
+  for(const d of Object.values(DJ.decks)){
+    d.node=ctx.createMediaElementSource(d.audio);
+    d.filterNode=ctx.createBiquadFilter(); d.filterNode.type="lowpass"; d.filterNode.frequency.value=d.filter;
+    d.gainNode=ctx.createGain();
+    d.node.connect(d.filterNode); d.filterNode.connect(d.gainNode);
+    d.gainNode.connect(DJ.masterGain); d.gainNode.connect(DJ.echoSend);
+  }
+  DJ.graph=true; djVolumes(); return ctx;
+}
+function djVolumes(){
+  const a=Math.cos((DJ.cross+1)*Math.PI/4), b=Math.cos((1-DJ.cross)*Math.PI/4);
+  const vals={A:a*DJ.decks.A.vol,B:b*DJ.decks.B.vol};
+  for(const k of ["A","B"]){ const d=DJ.decks[k];
+    if(DJ.graph&&d.gainNode) d.gainNode.gain.setTargetAtTime(vals[k],getCtx().currentTime,0.03);
+    else d.audio.volume=Math.max(0,Math.min(1,vals[k]*DJ.master)); }
+  if(DJ.graph) DJ.masterGain.gain.setTargetAtTime(DJ.master,getCtx().currentTime,0.03);
+}
+function djNoise(ctx){ if(DJ.noise) return DJ.noise;
+  const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), ch=buf.getChannelData(0);
+  for(let i=0;i<ch.length;i++) ch[i]=Math.random()*2-1; DJ.noise=buf; return buf; }
+function djTone(ctx,f0,f1,dur,type,vol,when){
+  const t=ctx.currentTime+(when||0), o=ctx.createOscillator(), g=ctx.createGain();
+  o.type=type||"sine"; o.frequency.setValueAtTime(f0,t);
+  if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol||0.4,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(DJ.fxGain); o.start(t); o.stop(t+dur+0.05);
+}
+function djNoiseHit(ctx,dur,freq,type,vol,when,q){
+  const t=ctx.currentTime+(when||0), s=ctx.createBufferSource(); s.buffer=djNoise(ctx); s.loop=true;
+  const f=ctx.createBiquadFilter(); f.type=type||"bandpass"; f.frequency.value=freq; f.Q.value=q||0.8;
+  const g=ctx.createGain(); g.gain.setValueAtTime(vol||0.4,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  s.connect(f); f.connect(g); g.connect(DJ.fxGain); s.start(t); s.stop(t+dur+0.05); return f;
+}
+const DJ_FX=[
+ ["📯 Buzina",ctx=>{ [466,587,698].forEach(f=>djTone(ctx,f,f,0.9,"sawtooth",0.16)); }],
+ ["🚨 Sirene",ctx=>{ const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),l=ctx.createOscillator(),lg=ctx.createGain();
+   o.type="triangle"; o.frequency.value=850; l.frequency.value=0.9; lg.gain.value=350; l.connect(lg); lg.connect(o.frequency);
+   g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.3,t+0.05); g.gain.setValueAtTime(0.3,t+1.6); g.gain.exponentialRampToValueAtTime(0.001,t+1.9);
+   o.connect(g); g.connect(DJ.fxGain); o.start(t); l.start(t); o.stop(t+2); l.stop(t+2); }],
+ ["💿 Scratch",ctx=>{ for(let i=0;i<4;i++){ const f=djNoiseHit(ctx,0.16,900,"bandpass",0.5,i*0.18,4);
+   f.frequency.setValueAtTime(i%2?1800:600,ctx.currentTime+i*0.18);
+   f.frequency.exponentialRampToValueAtTime(i%2?500:2000,ctx.currentTime+i*0.18+0.15); } }],
+ ["🚀 Subida (riser)",ctx=>{ djTone(ctx,180,2400,1.8,"sawtooth",0.14); const f=djNoiseHit(ctx,1.8,400,"bandpass",0.18,0,2);
+   f.frequency.exponentialRampToValueAtTime(6000,ctx.currentTime+1.8); }],
+ ["💥 Impacto / drop",ctx=>{ djTone(ctx,150,38,0.9,"sine",0.9); djNoiseHit(ctx,0.5,300,"lowpass",0.5); }],
+ ["👏 Aplausos",ctx=>{ for(let i=0;i<46;i++) djNoiseHit(ctx,0.07,1400+Math.random()*1200,"bandpass",0.16,Math.random()*1.6,2); }],
+ ["🥁 Caixa + bumbo",ctx=>{ djTone(ctx,130,42,0.35,"sine",0.8); djNoiseHit(ctx,0.18,1800,"highpass",0.45,0.02); djTone(ctx,130,42,0.35,"sine",0.8,0.45); }],
+ ["🔔 Apito / laser",ctx=>{ djTone(ctx,2200,700,0.45,"square",0.12); djTone(ctx,2200,700,0.45,"square",0.12,0.55); }],
+ ["📻 Vinil parando",ctx=>{ const f=djNoiseHit(ctx,1.1,3000,"lowpass",0.35); f.frequency.exponentialRampToValueAtTime(120,ctx.currentTime+1.1); djTone(ctx,440,55,1.1,"triangle",0.2); }],
+ ["🎉 Confete sonoro",ctx=>{ [523,659,784,1047,1319].forEach((f,i)=>djTone(ctx,f,f,0.5,"triangle",0.28,i*0.11)); }]
+];
+function djFontes(){
+  const out=[];
+  for(const m of S.musicas) if(m.blob) out.push({v:"mus:"+m.id,label:"🎵 "+(m.title||m.name||m.code||"Música"),blob:m.blob});
+  for(const t of S.takes) if(t.blob) out.push({v:"take:"+t.id,label:"🎙 Take #"+(t.number||"")+" · "+(t.name||""),blob:t.blob});
+  return out;
+}
+function roomDj(root){
+  const fontes=djFontes();
+  const wrap=h("div",{class:"wrap",style:"gap:16px"},
+    head("Festa · DJ Mixer","🎧 DJ Mixer + efeitos","Dois decks com suas músicas e takes, crossfader para virar de uma para outra e pads de efeitos sintetizados aqui no aparelho (sem custo, sem baixar nada)."));
+  const deckPanel=k=>{
+    const d=DJ.decks[k];
+    const tempo=h("span",{class:"chip mono",id:"dj-tempo-"+k,text:fmt(d.audio.currentTime||0)+" / "+fmt(d.audio.duration||0)});
+    d.audio.ontimeupdate=()=>{ const el=document.getElementById("dj-tempo-"+k); if(el) el.textContent=fmt(d.audio.currentTime||0)+" / "+fmt(d.audio.duration||0); };
+    const sel=h("select",{id:"dj-sel-"+k,"aria-label":"Música do deck "+k,onchange:e=>{
+      const f=fontes.find(x=>x.v===e.target.value); if(!f) return;
+      d.audio.src=URL.createObjectURL(f.blob); d.label=f.label; d.src=f.v; djEnsure(); toast("Deck "+k+": "+f.label); render();
+    }},h("option",{value:"",text:fontes.length?"Escolha a música…":"Sem músicas neste aparelho"}),
+      fontes.map(f=>h("option",{value:f.v,text:f.label,selected:d.src===f.v})));
+    const file=h("input",{type:"file",accept:"audio/*,.mp3,.wav,.m4a",hidden:true,onchange:e=>{
+      const f=e.target.files[0]; e.target.value=""; if(!f) return;
+      d.audio.src=URL.createObjectURL(f); d.label="📁 "+f.name; d.src="file"; djEnsure(); render(); }});
+    const slider=(label,min,max,step,val,fmtv,fn)=>{ const out=h("span",{class:"mono",text:fmtv(val)});
+      const r=h("input",{type:"range",min,max,step,value:val,"aria-label":label,oninput:e=>{ fn(Number(e.target.value)); out.textContent=fmtv(Number(e.target.value)); }});
+      return h("div",{class:"slider"},h("label",{text:label}),r,out); };
+    return h("section",{class:"panel"},
+      h("div",{class:"labelbar"},h("h3",{text:"Deck "+k}),tempo),
+      h("p",{class:"small muted",text:d.label||"Nenhuma música carregada"}),
+      sel,
+      h("div",{class:"row"},file,
+        h("button",{type:"button",class:"primary big",onclick:async e=>{ djEnsure();
+          if(!d.audio.src){ toast("Escolha uma música no deck "+k); return; }
+          if(d.audio.paused){ await d.audio.play().catch(()=>toast("Não deu para tocar este arquivo")); e.currentTarget.textContent="⏸ Pausar"; }
+          else { d.audio.pause(); e.currentTarget.textContent="▶ Tocar"; } }},d.audio.paused?"▶ Tocar":"⏸ Pausar"),
+        h("button",{type:"button",onclick:()=>{ d.audio.currentTime=0; }},"⏮ Voltar ao início"),
+        h("button",{type:"button",onclick:()=>file.click()},"Abrir do celular"),
+        h("label",{class:"row small"},h("input",{type:"checkbox",checked:d.audio.loop,onchange:e=>{d.audio.loop=e.target.checked;}}),"Loop")),
+      slider("Volume",0,100,1,Math.round(d.vol*100),v=>v+"%",v=>{d.vol=v/100;djVolumes();}),
+      slider("Velocidade",80,120,1,Math.round(d.rate*100),v=>v+"%",v=>{d.rate=v/100;d.audio.playbackRate=d.rate;}),
+      slider("Filtro (abrir/fechar)",0,100,1,100,v=>v+"%",v=>{ d.filter=Math.round(200*Math.pow(90,v/100));
+        if(DJ.graph&&d.filterNode) d.filterNode.frequency.setTargetAtTime(d.filter,getCtx().currentTime,0.03); }));
+  };
+  wrap.append(h("div",{class:"grid"},deckPanel("A"),deckPanel("B")));
+  const crossOut=h("span",{class:"mono",text:DJ.cross===0?"meio":(DJ.cross<0?"← A":"B →")});
+  const cross=h("input",{type:"range",min:-100,max:100,step:1,value:Math.round(DJ.cross*100),id:"dj-cross","aria-label":"Crossfader entre deck A e B",
+    oninput:e=>{ DJ.cross=Number(e.target.value)/100; crossOut.textContent=DJ.cross===0?"meio":(DJ.cross<0?"← A":"B →"); djVolumes(); }});
+  const virar=async para=>{
+    djEnsure(); const alvo=DJ.decks[para];
+    if(alvo.audio.src&&alvo.audio.paused) await alvo.audio.play().catch(()=>{});
+    const de=DJ.cross, ate=para==="B"?1:-1, t0=performance.now();
+    const passo=t=>{ const p=Math.min(1,(t-t0)/4000); DJ.cross=de+(ate-de)*p;
+      const el=document.getElementById("dj-cross"); if(el) el.value=Math.round(DJ.cross*100); djVolumes();
+      if(p<1) requestAnimationFrame(passo); else toast("Virada para o deck "+para+" pronta 🎧"); };
+    requestAnimationFrame(passo);
+  };
+  wrap.append(h("section",{class:"panel"},
+    h("div",{class:"labelbar"},h("h3",{text:"Crossfader"}),crossOut),
+    h("div",{class:"row between small muted"},h("span",{text:"◀ Deck A"}),h("span",{text:"Deck B ▶"})),cross,
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>virar("A")},"↩ Virada suave p/ A (4s)"),
+      h("button",{type:"button",class:"primary",onclick:()=>virar("B")},"Virada suave p/ B (4s) ↪"),
+      h("button",{type:"button",class:"ghost",onclick:()=>{ DJ.cross=0; const el=document.getElementById("dj-cross"); if(el)el.value=0; crossOut.textContent="meio"; djVolumes(); }},"Centralizar")),
+    h("div",{class:"slider"},h("label",{text:"Volume geral"}),
+      h("input",{type:"range",min:0,max:100,step:1,value:Math.round(DJ.master*100),"aria-label":"Volume geral",oninput:e=>{DJ.master=Number(e.target.value)/100;djEnsure();djVolumes();}}),
+      h("span",{class:"mono",text:Math.round(DJ.master*100)+"%"})),
+    h("div",{class:"row"},
+      h("label",{class:"row small"},h("input",{type:"checkbox",checked:DJ.echo,onchange:e=>{ DJ.echo=e.target.checked; djEnsure();
+        DJ.echoSend.gain.setTargetAtTime(DJ.echo?0.55:0,getCtx().currentTime,0.05); toast(DJ.echo?"Eco ligado 🔊":"Eco desligado"); }}),"Eco / delay nos decks"),
+      h("button",{type:"button",class:"ghost danger",onclick:()=>{ for(const d of Object.values(DJ.decks)) d.audio.pause(); render(); }},"■ Parar os dois decks"))));
+  const bpmOut=h("span",{class:"chip mono",text:"BPM: toque no ritmo"});
+  wrap.append(h("section",{class:"panel"},
+    h("div",{class:"labelbar"},h("h3",{text:"🔊 Efeitos sonoros (pads)"}),bpmOut),
+    h("div",{class:"grid"},DJ_FX.map(([nome,fn])=>
+      h("button",{type:"button",class:"big",onclick:()=>{ const ctx=djEnsure(); fn(ctx); }},nome))),
+    h("div",{class:"row"},
+      h("button",{type:"button",onclick:()=>{ const t=performance.now(); DJ.taps=DJ.taps.filter(x=>t-x<2500); DJ.taps.push(t);
+        if(DJ.taps.length>1){ const bpm=Math.round(60000/((DJ.taps.at(-1)-DJ.taps[0])/(DJ.taps.length-1))); bpmOut.textContent="BPM ≈ "+bpm; } }},"👆 Tap tempo (marcar BPM)"),
+      h("button",{type:"button",class:"ghost",onclick:e=>{ const ctx=djEnsure();
+        if(DJ.metro){ clearInterval(DJ.metro); DJ.metro=null; e.currentTarget.textContent="Metrônomo 100 BPM"; return; }
+        e.currentTarget.textContent="■ Parar metrônomo";
+        DJ.metro=setInterval(()=>djTone(ctx,880,880,0.07,"square",0.12),600); djTone(ctx,880,880,0.07,"square",0.12); }},"Metrônomo 100 BPM")),
+    h("p",{class:"small muted",text:"Dica de festa: deixe o deck B carregado e pausado no refrão, faça a virada suave de 4s e solte a buzina ou os aplausos na entrada. O filtro fechando cria suspense antes do drop."})));
+  root.append(wrap);
 }
 
 /* ---------- SALA ESCRITOR ---------- */
