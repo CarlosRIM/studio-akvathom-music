@@ -247,6 +247,7 @@ nav.tabs button{font-size:9.5px;padding-inline:1px}
 .lead{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .lead:first-of-type{border-top:none;padding-top:0}
 .lead a.chip{padding:9px 13px;text-decoration:none;display:inline-flex;align-items:center;min-height:38px}
+.alv20 details{border-top:1px solid var(--line);padding-top:10px}.alv20 summary{font-size:15px;color:var(--ink);min-height:44px;display:flex;align-items:center}.alv20 .seg{flex-wrap:wrap;overflow:visible}.alv20 button{min-height:44px}.alv20 .warn{color:var(--warn)}.alv20 .oktxt{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -303,6 +304,11 @@ async function copy(text){
 const fmt = s => { if(!isFinite(s)) return "0:00"; const m=Math.floor(s/60), r=Math.floor(s%60); return m+":"+String(r).padStart(2,"0"); };
 const lsGet = k => { try{ return localStorage.getItem(k)||""; }catch{ return ""; } };
 const lsSet = (k,v) => { try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); return true; }catch{ return false; } };
+
+/* Versão do app (mostrada em ⚙ Configurações). Subir a cada publicação:
+   v11 = 20 melhorias · v12 = Suno V6.1/V6.1 Wild · v13 = versões nas Configurações. */
+const APP_VERSION="v13", APP_VERSION_DATA="16/12/2026";
+const APP_VERSION_NOTA="Suno V6.1/V6.1 Wild + versões do app e das APIs nas Configurações";
 
 /* ---------- mapa de vozes ---------- */
 const VOCALS = {
@@ -392,6 +398,8 @@ const RITMOS=[
 ["Pop punk","pop punk, catchy guitar riffs, fast drums, youthful melodic chorus",160],
 ["Indie rock","indie rock, jangly guitars, melodic bass, atmospheric production",112],
 ["Rock alternativo","alternative rock, dynamic guitars, emotional vocal, big chorus",118],
+["Epic rock","epic rock, cinematic drums, huge guitars, choir, anthemic chorus, dramatic dynamics",120],
+["Nu-metal","nu-metal, downtuned guitars, hip hop groove, aggressive verses, melodic explosive chorus",110],
 ["Grunge","grunge, heavy distorted guitars, raw vocal, dynamic quiet loud arrangement",108],
 ["Blues rock","blues rock, electric guitar solos, Hammond organ, shuffle drums",104],
 ["Pop brasileiro","Brazilian pop, modern drums, synth, acoustic guitar, catchy melodic chorus",104],
@@ -1000,6 +1008,35 @@ function lockedPanel(what){
 }
 
 /* ---------- configurações ---------- */
+/* Painel de versões: app + modelos/APIs, visível no topo das Configurações.
+   Lê os modelos das constantes reais do app (CR/KIE_MODELS/CAPA_KIE/PROVIDERS),
+   então nunca mostra versão velha. Nunca mostra chave, só ligada/sem chave. */
+function versoesPanel(){
+  const safe=(fn,fb)=>{ try{ const v=fn(); return v==null||v===""?fb:v; }catch{ return fb; } };
+  const nomeSuno=m=>({V6_1:"V6.1",V6_1_WILD:"V6.1 Wild",V6:"V6",V6_MINI:"V6 Mini",V6_WILD:"V6 Wild"})[m]||m;
+  const sunoAtual=safe(()=>nomeSuno(CR.model),"V6");
+  const sunoLista=safe(()=>KIE_MODELS.map(nomeSuno).join(" · "),"V6.1 · V6.1 Wild · V6 · V6 Mini · V6 Wild");
+  const kieLigada=safe(()=>!!kieKey(),false);
+  const capaModelo=safe(()=>CAPA_KIE.model,"nano-banana-pro");
+  const gemOk=lsGet("alv.gemOk");
+  const linha=(titulo,valor)=>h("div",{class:"check",style:"flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:7px 0;min-height:44px"},
+    h("b",{text:titulo}),
+    h("span",{class:"small muted",style:"overflow-wrap:anywhere",text:valor}));
+  const iaTexto=PROVIDERS.map(p=>{
+    const modelo=p.id==="gemini" ? GEM_MODELS.join(" → ")+(gemOk?" (último que respondeu: "+gemOk+")":"") : p.model;
+    return p.name+": "+modelo+" · "+(provKey(p)?"ligada ✓":"sem chave");
+  }).join("  |  ");
+  return h("section",{id:"versoesPanel","aria-label":"Versões do app e das APIs",style:"border:1px solid var(--line);border-radius:var(--r);padding:12px 14px"},
+    h("h3",{style:"margin:0 0 4px",text:"ℹ️ Versões do app e das APIs"}),
+    h("div",{class:"checks"},
+      linha("📱 App Estúdio Alvathom Music",APP_VERSION+" · "+APP_VERSION_DATA+" — "+APP_VERSION_NOTA),
+      linha("🎵 Suno via Kie.ai","Modelo escolhido neste aparelho: "+sunoAtual+" · chave "+(kieLigada?"ligada ✓":"não salva")+". Disponíveis: "+sunoLista+". Para trocar: Criar → Suno (Kie.ai) → Modelo do Suno."),
+      linha("🖼️ Capa com IA via Kie.ai","Modelo: "+capaModelo+" · quadrada 4K"),
+      linha("✍️ IA de texto (Escritor e parceiros)",iaTexto),
+      linha("☁️ Google Drive (nuvem privada)","Drive API v3 · escopo drive.file (só os arquivos criados pelo app)"),
+      linha("🎛️ Gerador grátis no Kaggle","ACE-Step, instalado do GitHub na sessão do Kaggle (sem versão fixa dentro do app)"),
+      linha("💾 Backup","Formato v4 (com áudios e capas)")));
+}
 function cfgPanel(){
   const on=activeProviders();
   const inp=h("input",{type:"password",id:"cfgKey",autocomplete:"off",placeholder:"Cole aqui uma chave (Groq, Gemini, Cerebras ou OpenRouter)"});
@@ -1013,6 +1050,7 @@ function cfgPanel(){
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   return h("section",{class:"panel cfg"},
     h("div",{class:"labelbar"},h("h3",{text:"⚙ Configurações"}),h("button",{type:"button",class:"icon ghost",onclick:()=>{S.cfg=false; render();}},"Fechar")),
+    versoesPanel(),
     h("p",{class:"small"},"IA: ", h("b",{text:on.length?on.map(p=>p.name).join(" + ")+" ✓":"desligada"})),
     h("p",{class:"small muted",text:"Cole uma chave grátis por vez e toque em Salvar. O app reconhece de qual serviço ela é. Com mais de uma, se uma falhar ou chegar no limite do dia, a próxima assume sozinha. As chaves ficam só neste celular."}),
     h("label",{class:"f",for:"cfgKey"},"Chave da IA",inp),
@@ -1123,6 +1161,7 @@ async function runAI(kind, statusEl, btns){
   if(kind==="refine" && !d.lyrics.trim()){ statusEl.className="status err"; statusEl.textContent="Escreva ou cole uma letra antes de lapidar."; return; }
   btns.forEach(b=>b.disabled=true); statusEl.className="status"; statusEl.textContent = kind==="compose" ? "Compondo… (título, tom, BPM, arranjo, estilo e letra)" : "Lapidando a letra…";
   try{
+    snapshotLyrics(d,kind==="compose"?"antes de compor com IA":"antes de lapidar");
     if(kind==="compose"){
       const r = await cap.sample.json(writerPrompt(d));
       d.title=String(r.title||d.title||"Faixa Alvathom").trim();
@@ -1143,7 +1182,7 @@ ${d.lyrics}`);
       d.lyrics=String(r.lyrics||d.lyrics).trim();
     }
     await dbPut("drafts",d); render();
-    const s=document.getElementById("ai-status"); if(s){ s.className="status ok"; s.textContent= kind==="compose"?"Pronto. Revise abaixo e siga para a sala Criar.":"Letra lapidada. A versão anterior foi substituída."; }
+    const s=document.getElementById("ai-status"); if(s){ s.className="status ok"; s.textContent= kind==="compose"?"Pronto. Revise abaixo e siga para a sala Criar.":"Letra lapidada sem gastar geração de áudio. A versão anterior ficou no histórico abaixo."; }
   }catch(e){
     btns.forEach(b=>b.disabled=false);
     statusEl.className="status err";
@@ -1210,6 +1249,50 @@ function sentinelaPanel(){
       h("button",{type:"button",style:"min-height:52px",onclick:()=>sentinelaGo("manual")},"Criar manual"),
       h("button",{type:"button",style:"min-height:52px",onclick:()=>sentinelaGo("kie")},"Criar no Suno (pago)")));
 }
+
+/* ===== 20 melhorias áudio/composição (15/12/2026) — aditivo, sem trocar dados ===== */
+const SECOES=["[Intro]","[Verso 1]","[Pré-Refrão]","[Refrão]","[Verso 2]","[Ponte]","[Solo/Instrumental]","[Outro]"];
+const PRESETS20=[["Samba rock","4/4","groove dançante"],["Sertanejo sofrência","4/4","sofrência romântica"],["Piseiro","4/4","viral dançante"],["Forró eletrônico","4/4","festa nordestina"],["Arrocha","4/4","romântico dançante"],["Pagode romântico","4/4","romântico cantável"],["MPB","4/4","poético sofisticado"],["Epic rock","4/4","épico crescente"],["Nu-metal","4/4","pesado explosivo"],["Trap brasileiro","4/4","808 melódico"]];
+function snapshotLyrics(d,why){ if(!d||!(d.lyrics||"").trim())return; d.lyricHistory=Array.isArray(d.lyricHistory)?d.lyricHistory:[]; if(d.lyricHistory[0]?.lyrics===d.lyrics)return; d.lyricHistory.unshift({at:now(),why:why||"manual",lyrics:d.lyrics,title:d.title,genreSpace:d.genreSpace,bpm:d.bpm}); d.lyricHistory=d.lyricHistory.slice(0,20); }
+function countSyllables(line){ const w=normTxt(line).replace(/[^a-z ]/g," ").split(/\s+/).filter(Boolean); let n=0; for(const x of w){ const g=x.match(/[aeiou]+/g); n+=Math.max(1,g?g.length:1); } return n; }
+function lyricLines(d){ return String(d.lyrics||"").split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^\[.*\]$/.test(x)); }
+function hookAnalysis(d){ const lines=lyricLines(d); const counts={}; lines.forEach(l=>counts[normTxt(l)]=(counts[normTxt(l)]||0)+1); const repeated=Object.entries(counts).filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1])[0]; const syl=lines.map(countSyllables); const avg=syl.length?syl.reduce((a,b)=>a+b,0)/syl.length:0; const long=lines.filter((l,i)=>syl[i]>Math.max(14,avg*1.6)); const hasChorus=/\[.*(refr|chorus)/i.test(d.lyrics||""); const hasPre=/\[.*(pré|pre)/i.test(d.lyrics||"");
+ return {lines:lines.length,avg:Math.round(avg*10)/10,long,repeated,hasChorus,hasPre,
+ text:`${lines.length} linhas · média ${Math.round(avg*10)/10} sílabas/linha a ${d.bpm||"—"} BPM. ${hasChorus?"Tem refrão marcado.":"⚠ Sem [Refrão] marcado."} ${hasPre?"Tem pré-refrão (virada).":"Sem pré-refrão: considere uma virada curta antes do refrão."} ${repeated?`Gancho repetido: “${repeated[0]}” (${repeated[1]}×).`:"Nenhuma linha se repete: repita a frase-gancho do refrão."} ${long.length?`⚠ ${long.length} linha(s) longa(s) p/ cantar: ${long.slice(0,3).join(" / ")}`:"Métrica equilibrada, sem linha muito longa."}`}; }
+function technicalPrompt(d){ const rit=rhythmFor(d.genreSpace); const vocal=d.instrumental?"pure instrumental, no vocals":(VOCALS[d.vocalType]?.[1]||"expressive lead vocal"); return [rit?rit[1]:d.genreSpace,`${d.bpm||rit?.[2]||96} BPM`,d.musicalKey?`key ${d.musicalKey}`:"",d.meter||"4/4",vocal,"verse intimate and narrative, pre-chorus rising, chorus bigger memorable repeatable hook, bridge contrast, final chorus full energy",d.arrangementNotes||""].filter(Boolean).join(", ").slice(0,1000); }
+function cleanLyrics(d,withTags){ let t=String(d.lyrics||"").replace(/\r/g,"").replace(/[ \t]+$/gm,"").replace(/\n{3,}/g,"\n\n").trim(); if(!withTags)t=t.replace(/^\[.*\]$/gm,"").replace(/\n{3,}/g,"\n\n").trim(); return t; }
+function localPolish(d){ snapshotLyrics(d,"antes de polir local"); d.lyrics=cleanLyrics(d,true).split("\n").map(l=>/^\[.*\]$/.test(l.trim())?l.trim():l.trim().replace(/\s+/g," ").replace(/^([a-zà-ÿ])/,m=>m.toUpperCase())).join("\n"); }
+async function createVariation(type){ const d=curDraft(); snapshotLyrics(d,"antes de variação "+type); const v=newDraft({...d,id:uid(),title:(d.title||"Faixa")+" ("+type+")",variationOf:d.id,variationType:type,lyricHistory:[],createdAt:now(),updatedAt:now()}); const add={acústica:"acoustic stripped arrangement, intimate vocal",pesada:"heavier guitars and drums, explosive chorus",dançante:"more danceable groove, stronger beat, party chorus","rádio edit":"radio edit, shorter intro, hook early, clean structure",instrumental:"pure instrumental, no vocals"}[type]||type; if(type==="instrumental")v.instrumental=true; v.stylePrompt=(finalStyle(d)+", "+add).slice(0,1000); v.arrangementNotes=((d.arrangementNotes||"")+"\nVariação "+type+" da obra original "+(d.title||"")+".").trim(); S.drafts.push(v); await dbPut("drafts",d); await dbPut("drafts",v); S.cur=v.id; lsSet("alv.cur",S.cur); render(); toast("Variação criada: "+v.title); }
+function alv20Panel(){ const d=curDraft(); const a=hookAnalysis(d); const prompt=technicalPrompt(d);
+ const insertSec=sec=>{ const ta=document.getElementById("f-lyrics"); const pos=ta?ta.selectionStart:(d.lyrics||"").length; snapshotLyrics(d,"antes de inserir "+sec); d.lyrics=((d.lyrics||"").slice(0,pos)+"\n"+sec+"\n"+(d.lyrics||"").slice(pos)).replace(/\n{3,}/g,"\n\n"); saveDraftSoon(); render(); };
+ const hist=(d.lyricHistory||[]).slice(0,8);
+ return h("section",{class:"panel alv20",id:"alv20"},
+  h("h3",{text:"🎛️ Composição e áudio — ferramentas"}),
+  h("p",{class:"small muted",text:"Seções, presets, métrica, gancho, prompt técnico, histórico, variações e metadados. Nada aqui gasta geração."}),
+  h("details",{open:true},h("summary",{text:"1–4 · Seções, presets, métrica e refrão-gancho"}),
+   h("div",{class:"seg"},SECOES.map(sec=>h("button",{type:"button",onclick:()=>insertSec(sec)},sec))),
+   h("div",{class:"row"},h("button",{type:"button",onclick:()=>copy(cleanLyrics(d,true))},"Copiar letra com seções"),h("button",{type:"button",onclick:()=>copy(cleanLyrics(d,false))},"Copiar só a letra")),
+   h("p",{class:"small muted",text:"Presets rápidos (trocam ritmo + BPM + prompt juntos):"}),
+   h("div",{class:"seg"},PRESETS20.map(([name,meter,clima])=>h("button",{type:"button","aria-selected":String(d.genreSpace===name),onclick:()=>{const r=applyRhythm(d,name);d.meter=meter;d.presetInfo=clima;saveDraftSoon();toast(name+" · "+(r?r[2]:d.bpm)+" BPM · "+meter+" · "+clima);render();}},name))),
+   h("p",{class:"small",text:a.text}),
+   h("div",{class:"row"},h("button",{type:"button",onclick:async()=>{d.arrangementNotes=((d.arrangementNotes||"")+"\nDinâmica: verso contido/narrativo → pré-refrão subindo → refrão forte e repetível → ponte em contraste → refrão final cheio.").trim();await dbPut("drafts",d);render();toast("Dinâmica salva no arranjo");}},"Aplicar dinâmica verso × refrão"))),
+  h("details",null,h("summary",{text:"5–6 · Lapidar sem gastar + prompt técnico"}),
+   h("div",{class:"row"},h("button",{type:"button",onclick:async()=>{localPolish(d);await dbPut("drafts",d);render();toast("Letra polida localmente, sem gastar");}},"Polir local (pontuação/espaços)"),h("span",{class:"small muted",text:"“Lapidar só a letra” acima usa IA de texto, sem gerar áudio."})),
+   h("div",{class:"copybox mono",text:prompt}),
+   h("div",{class:"row"},h("button",{type:"button",onclick:()=>copy(prompt)},"Copiar prompt técnico"),h("button",{type:"button",onclick:async()=>{d.stylePrompt=prompt;await dbPut("drafts",d);render();toast("Prompt aplicado ao projeto");}},"Usar este prompt"))),
+  h("details",null,h("summary",{text:"7–9 · Histórico, A/B e variações"}),
+   h("div",{class:"row"},h("button",{type:"button",onclick:async()=>{snapshotLyrics(d,"manual");await dbPut("drafts",d);render();toast("Versão guardada");}},"Guardar versão da letra"),h("button",{type:"button",onclick:()=>go("takes")},"Comparar takes A/B")),
+   hist.length?h("div",null,hist.map((x,i)=>h("div",{class:"row between"},h("span",{class:"small",text:new Date(x.at).toLocaleString("pt-BR")+" · "+x.why}),h("button",{type:"button",class:"icon",onclick:async()=>{snapshotLyrics(d,"antes de restaurar");d.lyrics=x.lyrics;await dbPut("drafts",d);render();toast("Versão restaurada");}},"Restaurar")))):h("p",{class:"small muted",text:"Sem versões guardadas ainda. Compor/lapidar guarda automaticamente."}),
+   h("p",{class:"small muted",text:"Criar variação ligada à obra original:"}),
+   h("div",{class:"seg"},["acústica","pesada","dançante","rádio edit","instrumental"].map(t=>h("button",{type:"button",onclick:()=>createVariation(t)},t)))),
+  h("details",null,h("summary",{text:"10 + 18 · Metadados, direitos e backup do projeto"}),
+   h("p",{class:"small",text:`Artista: Alvathom · ${d.title||"Sem título"} · ${d.genreSpace||"—"} · ${d.bpm||"—"} BPM · ${d.musicalKey||"—"}`}),
+   h("label",{class:"f"},"Status no catálogo",h("select",{onchange:e=>{d.statusCatalog=e.target.value;saveDraftSoon();}},["rascunho","aprovada","registrada","lançada","arquivada"].map(x=>h("option",{value:x,text:x,selected:(d.statusCatalog||"rascunho")===x})))),
+   h("label",{class:"f"},"Autoria / direitos / registro",h("textarea",{rows:2,placeholder:"Autores, splits, associação, ISWC/ECAD…",text:d.rightsNotes||"",oninput:e=>{d.rightsNotes=e.target.value;saveDraftSoon();}})),
+   h("div",{class:"row"},h("button",{type:"button",onclick:()=>saveFile((d.title||"projeto").replace(/[^\\p{L}\\p{N} _-]/gu,"")+" projeto.json",JSON.stringify({app:"Estúdio Alvathom Music",version:4,exportedAt:now(),draft:d,takes:draftTakes().map(({blob,...r})=>r)},null,1))},"⤓ Exportar projeto JSON"),h("button",{type:"button",onclick:()=>go("catalogo")},"Backup completo no Catálogo"))),
+  h("p",{class:"small muted",text:"Player fixo, EQ/bypass, trim, fades, waveform tocável, normalização, limitador e exportação WAV ficam no Lapidador e no rodapé."}));
+}
+
 function roomEscritor(root){
   const d=curDraft();
   const st=h("div",{class:"status",id:"ai-status"});
@@ -1233,6 +1316,7 @@ function roomEscritor(root){
     h("section",{class:"panel"},
       areaWithMic("Letra","lyrics",{cls:"lyrics",rows:12,ph:"[Intro]\n[Verse]\n[Chorus]\n[Bridge]\n[Outro]",extra:[h("button",{class:"icon ghost",type:"button",onclick:()=>speak(curDraft().lyrics||""),"aria-label":"Ouvir letra"},"🔊 Ouvir")]}),
       field("Prompt de estilo (inglês, vai para o gerador)","stylePrompt","textarea",{rows:3,ph:"Escolha o ritmo: o estilo em inglês aparece aqui"})),
+    alv20Panel(),
     sentinelaPanel(),
     h("section",{class:"panel"},
       h("h3",{text:"Voz & notas rápidas"}),
@@ -1298,7 +1382,11 @@ const JOBS_LS="alv.jobs";
 function loadJobs(){ try{ return JSON.parse(lsGet(JOBS_LS)||"[]"); }catch{ return []; } }
 function saveJobs(){ lsSet(JOBS_LS, JSON.stringify(S.jobs.slice(-40))); }
 S.jobs = loadJobs();
-const CR = { engine: lsGet("alv.engine")||"kie", mode: lsGet("alv.mode")||"simples", model: lsGet("alv.model")||"V6", gender: lsGet("alv.gender")||"" };
+/* Modelos Suno aceitos pela Kie.ai (docs.kie.ai conferidas em 16/12/2026):
+   V6_1 e V6_1_WILD entraram; V6/V6_MINI/V6_WILD ficam como reserva.
+   Modelo salvo fora da lista volta para V6 (não troca gasto sozinho). */
+const KIE_MODELS=["V6_1","V6_1_WILD","V6","V6_MINI","V6_WILD"];
+const CR = { engine: lsGet("alv.engine")||"kie", mode: lsGet("alv.mode")||"simples", model: KIE_MODELS.includes(lsGet("alv.model"))?lsGet("alv.model"):"V6", gender: lsGet("alv.gender")||"" };
 const KAGGLE_CELL = `# Estúdio Alvathom Music · gerador GRÁTIS (ACE-Step) no Kaggle
 # Antes de rodar: Settings > Accelerator = GPU T4 x2 · Internet = On
 # SEGURANÇA: o link é PÚBLICO. NUNCA compartilhe o link, a senha nem print desta tela.
@@ -1570,12 +1658,13 @@ function kieRoom(wrap,d,setCR){
     (d.instrumental||CR.mode==="simples")?null:h("div",{class:"f"},h("span",{class:"small",style:"font-weight:600;color:var(--muted)",text:"Voz (só no Personalizado)"}),
       seg([["","Automática"],["m","Masculina"],["f","Feminina"]],CR.gender,setCR("gender","alv.gender"))),
     h("details",null,h("summary",{text:"Modelo do Suno: "+CR.model}),
-      seg([["V6","V6 (melhor)"],["V6_MINI","V6 Mini (mais barato)"],["V6_WILD","V6 Wild (ousado)"]],CR.model,setCR("model","alv.model"))),
+      seg([["V6_1","V6.1 (novo · voz clara/dueto)"],["V6_1_WILD","V6.1 Wild (novo · ousado)"],["V6","V6"],["V6_MINI","V6 Mini (mais barato)"],["V6_WILD","V6 Wild (ousado)"]],CR.model,setCR("model","alv.model")),
+      h("p",{class:"small muted",text:"V6.1: pronúncia mais clara e troca de voz no dueto mais fiel às instruções [colchetes] da letra. V6.1 Wild: mais variação entre versões, menos previsível. Confira o preço do modelo em kie.ai antes de confirmar — a confirmação mostra o modelo escolhido."})),
     h("p",{class:"small muted",text:"Pedido pago: ao tocar, o app pede confirmação antes de descontar créditos. Enquanto uma música cria, o botão fica travado para não duplicar o gasto."}),
     go_, st);
   wrap.append(panel,
     h("section",{class:"panel"},h("h3",{text:"Suas criações"}),h("div",{id:"jobs",style:"display:flex;flex-direction:column;gap:10px"})),
-    h("div",{class:"row"},h("button",{type:"button",onclick:async e=>{ const btn=e.currentTarget; btn.disabled=true; btn.textContent="Testando (grátis)…"; try{ const credit=await checkKieKey(); st.className="status ok"; st.textContent="Chave aceita pela Kie.ai ✓"+(credit==null?"":" Saldo: "+credit+" créditos.")+(credit!=null&&credit<12?" Saldo baixo: uma geração V6 usa cerca de 12 créditos; recarregue antes de criar.":""); }catch(err){ st.className="status err"; st.textContent=err.message; } finally{ btn.disabled=false; btn.textContent="Testar chave e créditos (grátis)"; } }},"Testar chave e créditos (grátis)"),
+    h("div",{class:"row"},h("button",{type:"button",onclick:async e=>{ const btn=e.currentTarget; btn.disabled=true; btn.textContent="Testando (grátis)…"; try{ const credit=await checkKieKey(); st.className="status ok"; st.textContent="Chave aceita pela Kie.ai ✓"+(credit==null?"":" Saldo: "+credit+" créditos.")+(credit!=null&&credit<12?" Saldo baixo: uma geração usa cerca de 12 créditos (confira o preço do modelo em kie.ai); recarregue antes de criar.":""); }catch(err){ st.className="status err"; st.textContent=err.message; } finally{ btn.disabled=false; btn.textContent="Testar chave e créditos (grátis)"; } }},"Testar chave e créditos (grátis)"),
       h("button",{type:"button",class:"icon ghost danger",onclick:()=>requireUnlock(()=>{ lsSet("alv.kieKey",""); toast("Chave da Kie.ai apagada"); render(); })},"Trocar chave")));
   setTimeout(()=>{ renderJobs(); syncCreateBtn(); },0);
 }
@@ -1630,7 +1719,7 @@ async function importTakes(files, extra){
   for(const f of files){
     num++;
     const t=Object.assign({id:uid(),projectId:S.cur,number:num,name:f.name||("Take "+num),blob:f,type:f.type||"audio/mpeg",
-      favorite:false,rating:0,main:draftTakes().length===0&&n===0,style:finalStyle(curDraft()),createdAt:now()},extra||{});
+      favorite:false,rating:0,main:draftTakes().length===0&&n===0,style:finalStyle(curDraft()),promptSnapshot:finalStyle(curDraft()),lyricsSnapshot:curDraft()?.lyrics||"",genreSpace:curDraft()?.genreSpace||"",bpm:curDraft()?.bpm||0,musicalKey:curDraft()?.musicalKey||"",variationOf:curDraft()?.variationOf||null,variationType:curDraft()?.variationType||"",createdAt:now()},extra||{});
     S.takes.push(t); await dbPut("takes",t); n++;
   }
   return n;
@@ -1694,13 +1783,14 @@ function roomTakes(root){
     wrap.append(h("article",{class:"take"+(t.main?" main":"")},
       h("div",{class:"take-title"},h("strong",{text:"Take #"+t.number}),t.main?h("span",{class:"chip brass",text:"PRINCIPAL"}):null,t.lapidado?h("span",{class:"chip",text:"lapidado"}):null,t.demo?h("span",{class:"chip",text:"exemplo"}):null,h("span",{class:"small muted",style:"min-width:0;overflow-wrap:anywhere",text:t.name})),
       h("audio",{controls:true,preload:"metadata",src:urlFor(t)}),
+      h("details",null,h("summary",{text:"Prompt e letra deste take"}),h("div",{class:"copybox mono",text:t.promptSnapshot||t.style||"—"}),h("div",{class:"copybox",text:t.lyricsSnapshot||"(sem letra guardada neste take antigo)"}),h("div",{class:"row"},h("button",{type:"button",class:"icon",onclick:()=>copy((t.promptSnapshot||t.style||"")+"\n\n"+(t.lyricsSnapshot||""))},"Copiar prompt + letra"))),
       h("div",{class:"row between"},stars,delBox), actions));
   }
   root.append(wrap);
 }
 
 /* ---------- SALA LAPIDADOR ---------- */
-const L_DEFAULT = { gain:100, low:0, mid:0, high:0, start:0, end:0, fin:0.5, fout:2, limiter:true };
+const L_DEFAULT = { gain:100, low:0, mid:0, high:0, start:0, end:0, fin:0.5, fout:2, limiter:true, bypass:false, normalize:false };
 const L = { ...L_DEFAULT };
 function resetLap(){ Object.assign(L,L_DEFAULT); }
 let actx=null, prevSrc=null;
@@ -1716,10 +1806,11 @@ async function renderProcessed(){
   const dur=en-st; const len=Math.ceil(dur*sr);
   const off=new OfflineAudioContext(buf.numberOfChannels,len,sr);
   const src=off.createBufferSource(); src.buffer=buf;
-  const lo=off.createBiquadFilter(); lo.type="lowshelf"; lo.frequency.value=120; lo.gain.value=L.low;
-  const mi=off.createBiquadFilter(); mi.type="peaking"; mi.frequency.value=1000; mi.Q.value=1; mi.gain.value=L.mid;
-  const hi=off.createBiquadFilter(); hi.type="highshelf"; hi.frequency.value=4200; hi.gain.value=L.high;
-  const g=off.createGain(); const gv=L.gain/100;
+  const lo=off.createBiquadFilter(); lo.type="lowshelf"; lo.frequency.value=120; lo.gain.value=L.bypass?0:L.low;
+  const mi=off.createBiquadFilter(); mi.type="peaking"; mi.frequency.value=1000; mi.Q.value=1; mi.gain.value=L.bypass?0:L.mid;
+  const hi=off.createBiquadFilter(); hi.type="highshelf"; hi.frequency.value=4200; hi.gain.value=L.bypass?0:L.high;
+  const g=off.createGain(); let gv=L.gain/100;
+  if(L.normalize){ let peak=0; for(let c=0;c<buf.numberOfChannels;c++){ const ch=buf.getChannelData(c), a=Math.floor(st*sr), b=Math.min(ch.length,Math.ceil(en*sr)); for(let i=a;i<b;i+=16){ const v=Math.abs(ch[i]); if(v>peak)peak=v; } } if(peak>0.01) gv=Math.min(2,gv*(0.89/peak)); }
   const fi=Math.min(L.fin,dur/2), fo=Math.min(L.fout,dur/2);
   g.gain.setValueAtTime(fi>0?0.0001:gv,0); if(fi>0) g.gain.linearRampToValueAtTime(gv,fi);
   g.gain.setValueAtTime(gv,Math.max(fi,dur-fo)); if(fo>0) g.gain.linearRampToValueAtTime(0.0001,dur);
@@ -1753,7 +1844,7 @@ function drawWave(canvas){
     const on=x>=st&&x<=en; c.fillStyle=on?colOn:colOff; const k=on?gv:1;
     c.fillRect(x,mid+Math.max(-1,mn*k)*mid*0.95,1,Math.max(1,(Math.min(1,mx*k)-Math.max(-1,mn*k))*mid*0.95));
   }
-  c.fillStyle=colLine; c.fillRect(st,0,2,H); c.fillRect(Math.max(0,en-2),0,2,H);
+  c.fillStyle=colLine; c.fillRect(st,0,2,H); c.fillRect(Math.max(0,en-2),0,2,H); if(S.lap.seek!=null){ c.fillStyle="#fff"; c.fillRect(S.lap.seek/buf.duration*W,0,2,H); }
 }
 function roomLapidador(root){
   const list=draftTakes(); const wrap=h("div",{class:"wrap",style:"gap:16px"},
@@ -1771,7 +1862,8 @@ function roomLapidador(root){
       .catch(()=>{ status.className="status err"; status.textContent="Este arquivo não pôde ser lido. Tente um MP3 ou WAV."; });
     return;
   }
-  const buf=S.lap.buffer, canvas=h("canvas",{class:"wave","aria-label":"Forma de onda"});
+  const buf=S.lap.buffer, canvas=h("canvas",{class:"wave","aria-label":"Forma de onda — toque para posicionar a agulha",title:"Toque para posicionar a agulha"});
+  canvas.addEventListener("pointerdown",e=>{ const r=canvas.getBoundingClientRect(); S.lap.seek=Math.max(0,Math.min(buf.duration,(e.clientX-r.left)/r.width*buf.duration)); if(S.lap.seek<L.start)L.start=S.lap.seek; if(S.lap.seek>L.end)L.end=Math.min(buf.duration,S.lap.seek+1); drawWave(canvas); toast("Agulha em "+fmt(S.lap.seek)+" — a prévia começa daí"); });
   const redraw=()=>drawWave(canvas);
   const slider=(label,key,min,max,stepv,show)=>{ const id="l-"+key; const out=h("span",{class:"mono",text:show(L[key])});
     const r=h("input",{type:"range",id,min,max,step:stepv,value:L[key],oninput:e=>{ L[key]=Number(e.target.value);
@@ -1784,7 +1876,7 @@ function roomLapidador(root){
   const prev=h("button",{class:"primary",type:"button",id:"prevBtn",onclick:async()=>{
     if(prevSrc){ stopPreview(); return; }
     prev.disabled=true; status.className="status"; status.textContent="Processando prévia…";
-    try{ const out=await renderProcessed(); const ctx=getCtx(); await ctx.resume(); const s=ctx.createBufferSource(); s.buffer=out; s.connect(ctx.destination); s.onended=()=>{ if(prevSrc===s) stopPreview(); }; s.start(); prevSrc=s; prev.textContent="■ Parar prévia"; status.textContent="Tocando a versão lapidada ("+fmt(out.duration)+")."; }
+    try{ const out=await renderProcessed(); const ctx=getCtx(); await ctx.resume(); const s=ctx.createBufferSource(); s.buffer=out; s.connect(ctx.destination); s.onended=()=>{ if(prevSrc===s) stopPreview(); }; s.start(0,Math.max(0,(S.lap.seek||L.start)-L.start)); prevSrc=s; prev.textContent="■ Parar prévia"; status.textContent="Tocando a versão lapidada ("+fmt(out.duration)+")."; }
     catch{ status.className="status err"; status.textContent="Não deu para processar. Tente um trecho menor."; }
     prev.disabled=false; }},"▶ Ouvir prévia");
   const exp=async(asTake)=>{ status.className="status"; status.textContent="Gerando WAV…";
@@ -1805,8 +1897,11 @@ function roomLapidador(root){
       slider("Fade in","fin",0,10,0.1,v=>v.toFixed(1)+" s"),
       slider("Fade out","fout",0,15,0.1,v=>v.toFixed(1)+" s")),
     h("label",{class:"row small",for:"l-lim"},lim,"Proteger contra distorção (limitador) quando o volume passa de 100%"),
+    h("label",{class:"row small"},h("input",{type:"checkbox",checked:L.bypass,onchange:e=>{L.bypass=e.target.checked;stopPreview();toast(L.bypass?"EQ desligado (original)":"EQ ligado");}}),"Bypass do equalizador (comparar original × equalizado)"),
+    h("label",{class:"row small"},h("input",{type:"checkbox",checked:L.normalize,onchange:e=>{L.normalize=e.target.checked;stopPreview();}}),"Normalizar volume (pico perto de −1 dB, para takes ficarem parecidos)"),
+    L.gain>110?h("p",{class:"small",style:"color:var(--warn)",text:"⚠ Ganho alto ("+L.gain+"%): risco de clipagem. Mantenha o limitador ligado ou baixe o volume."}):null,
     h("div",{class:"row"},prev,h("button",{type:"button",onclick:()=>exp(true)},"Salvar como novo take"),h("button",{type:"button",onclick:()=>exp(false)},"⤓ Baixar WAV"),
-      h("button",{type:"button",class:"ghost",onclick:()=>{ Object.assign(L,{gain:100,low:0,mid:0,high:0,start:0,end:buf.duration,fin:0.5,fout:2}); stopPreview(); render(); }},"Zerar ajustes")),
+      h("button",{type:"button",class:"ghost",onclick:()=>{ Object.assign(L,{gain:100,low:0,mid:0,high:0,start:0,end:buf.duration,fin:0.5,fout:2,bypass:false,normalize:false}); S.lap.seek=null; stopPreview(); render(); }},"Zerar ajustes")),
     status));
   root.append(wrap);
   requestAnimationFrame(redraw);
@@ -1828,7 +1923,7 @@ async function addToCatalog(t){
   const ex=S.catalog.find(c=>c.takeId===t.id); if(ex){ toast("Este take já está no catálogo"); return ex; }
   const tr={ id:uid(), takeId:t.id, projectId:d.id, title:d.title||"Faixa Alvathom", artist:"Alvathom", genreSpace:d.genreSpace, bpm:d.bpm, musicalKey:d.musicalKey,
     takeLabel:"Take #"+t.number, isrc:nextIsrc(), coverPrompt:coverPromptFor(d), coverDataUrl:"", lyrics:d.lyrics, stylePrompt:finalStyle(d),
-    lapidadorSettings:t.lapidadorSettings||null, createdAt:now(), updatedAt:now() };
+    lapidadorSettings:t.lapidadorSettings||null, statusCatalog:d.statusCatalog||"rascunho", rightsNotes:d.rightsNotes||"", authorship:d.authorship||"Carlos / Alvathom — confirmar splits", createdAt:now(), updatedAt:now() };
   S.catalog.push(tr); await dbPut("catalog",tr); toast("Faixa adicionada · "+tr.isrc); return tr;
 }
 function shrinkImage(file){
@@ -1848,7 +1943,7 @@ async function exportBackup(withAudio){
     const takes=S.takes.map(({blob,...rest})=>withAudio?{...rest,audioFile:"audios/"+rest.id+"."+audioExt(rest)}:rest);
     const catalog=S.catalog.map(({coverBlob,...rest})=>withAudio&&coverBlob?{...rest,coverFile:"capas/"+rest.id+".img",coverType:coverBlob.type||"image/jpeg"}:rest);
     const musicas=S.musicas.map(({blob,capaBlob,...rest})=>withAudio?{...rest,audioFile:blob?"musicas/"+rest.code+"-V"+rest.version+"."+(MUS_EXT.exec(rest.fileName||"")?.[1]||"mp3"):null,capaFile:capaBlob?"capas-musicas/"+rest.id+".img":null,capaType:capaBlob?.type||null}:rest);
-    const data={app:"Estúdio Alvathom Music",version:3,exportedAt:now(),drafts:S.drafts,takes,catalog,musicas,leads:loadLeads()};
+    const data={app:"Estúdio Alvathom Music",version:4,exportedAt:now(),settings:{tab:S.tab},drafts:S.drafts,takes,catalog,musicas,leads:loadLeads()};
     let ok;
     if(!withAudio){
       ok=await saveFile(`alvathom-backup-${stamp}.json`,JSON.stringify(data,null,1));
@@ -1930,6 +2025,8 @@ function roomCatalogo(root){
         h("div",{class:"isrc",text:tr.isrc}),
         h("div",{class:"grid"},h("label",{class:"f"},"Título",tit),h("label",{class:"f"},"Artista",art),h("label",{class:"f"},"ISRC",isrcIn)),
         h("div",{class:"row"},h("span",{class:"chip",text:tr.genreSpace}),h("span",{class:"chip mono",text:tr.bpm+" BPM"}),h("span",{class:"chip",text:tr.musicalKey}),h("span",{class:"chip",text:tr.takeLabel}),covInfo),
+        h("div",{class:"grid"},h("label",{class:"f"},"Status no catálogo",h("select",{onchange:async e=>{tr.statusCatalog=e.target.value;await dbPut("catalog",tr);toast("Status salvo");}},["rascunho","aprovada","registrada","lançada","arquivada"].map(x=>h("option",{value:x,text:x,selected:(tr.statusCatalog||"rascunho")===x}))))),
+        h("label",{class:"f"},"Autoria / direitos / registro",h("textarea",{rows:2,placeholder:"Autores, splits, associação, ISWC/ECAD…",text:tr.rightsNotes||tr.authorship||"",onchange:async e=>{tr.rightsNotes=e.target.value;tr.authorship=e.target.value;await dbPut("catalog",tr);toast("Direitos salvos");}})),
         take?h("audio",{controls:true,preload:"none",src:urlFor(take)}):h("p",{class:"small muted",text:"Áudio não está neste aparelho (conecte o Drive em ⚙ Configurações e sincronize, ou restaure um backup com áudios)."}),
         h("details",null,h("summary",{text:"Prompt de capa, estilo e letra"}),
           h("div",{class:"labelbar"},h("span",{class:"small muted",text:"Prompt de capa (3000×3000)"}),h("button",{type:"button",class:"icon",onclick:()=>copy(tr.coverPrompt)},"Copiar")),
@@ -2279,7 +2376,7 @@ function proCapa(wrap){
   const redraw=()=>drawCover(cv,600);
   const inp=(label,k,id)=>h("label",{class:"f",for:id},label,h("input",{type:"text",id,value:CV[k],oninput:e=>{ CV[k]=e.target.value; redraw(); }}));
   const themeSel=h("select",{id:"cvTheme",onchange:e=>{ CV.theme=e.target.value; redraw(); }},Object.entries(THEMES).map(([k,v])=>h("option",{value:k,text:v,selected:CV.theme===k})));
-  const ph=h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; const img=new Image(); img.onload=()=>{ CV.photo=img; render(); }; img.onerror=()=>toast("Imagem não pôde ser lida."); img.src=URL.createObjectURL(f); }});
+  const ph=h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; const img=new Image(); const u=URL.createObjectURL(f); img.onload=()=>{ CV.photo=img; URL.revokeObjectURL(u); render(); }; img.onerror=()=>{URL.revokeObjectURL(u);toast("Imagem não pôde ser lida.");}; img.src=u; }});
   const st=h("div",{class:"status"});
   const btns=[];
   const busy=on=>btns.forEach(b=>b.disabled=on);
@@ -2784,14 +2881,19 @@ function buildPlayerBar(){
       h("button",{type:"button",class:"icon",id:"pShuffle",onclick:()=>{ P.shuffle=!P.shuffle; lsSet("alv.pShuffle",P.shuffle?"1":""); paintPlayerTools(); }},"🔀"),
       h("button",{type:"button",class:"icon",id:"pRepeat",onclick:()=>{ P.repeat=P.repeat==="off"?"all":P.repeat==="all"?"one":"off"; lsSet("alv.pRepeat",P.repeat); paintPlayerTools(); }},"🔁"),
       h("button",{type:"button",class:"icon",id:"pSpeed",onclick:()=>{ const opts=[0.75,0.9,1,1.25]; P.speed=opts[(opts.indexOf(P.speed)+1)%opts.length]; applyRate(); lsSet("alv.pSpeed",String(P.speed)); paintPlayerTools(); }},"1×"),
+      h("label",{class:"small muted"},"Vol",h("input",{type:"range",id:"pVol",min:"0",max:"100",value:String(Math.round((Number(lsGet("alv.pVol"))||1)*100)),"aria-label":"Volume do player",style:"width:72px",oninput:e=>{pAudio.volume=Number(e.target.value)/100;lsSet("alv.pVol",String(pAudio.volume));}})),
+      h("span",{id:"pStatus",class:"small muted"}),
       h("span",{id:"pLyric",class:"p-lyric small muted"})));
-  pAudio.hidden=true; document.body.append(bar,pAudio);
+  pAudio.hidden=true; pAudio.volume=Math.min(1,Math.max(0,Number(lsGet("alv.pVol"))||1)); document.body.append(bar,pAudio);
   /* mexer na barra pausada renova a folga antes de ela sumir */
   for(const ev of ["pointerdown","focusin","input"])
     bar.addEventListener(ev,()=>{ if(!playerPlaying()&&!P.barOpen) schedulePlayerHide(); });
   pAudio.addEventListener("play",()=>{ paintPlayerTools(); syncPlayerBar(); });
   pAudio.addEventListener("pause",()=>{ paintPlayerTools(); savePlayerState(); syncPlayerBar(); });
-  pAudio.addEventListener("loadedmetadata",()=>{ $("#pDur").textContent=fmt(pAudio.duration); });
+  pAudio.addEventListener("loadedmetadata",()=>{ $("#pDur").textContent=fmt(pAudio.duration); const st=$("#pStatus"); if(st)st.textContent=""; });
+  pAudio.addEventListener("waiting",()=>{ const st=$("#pStatus"); if(st)st.textContent="carregando…"; });
+  pAudio.addEventListener("canplay",()=>{ const st=$("#pStatus"); if(st)st.textContent=""; });
+  pAudio.addEventListener("error",()=>{ const st=$("#pStatus"); if(st)st.textContent="⚠ áudio falhou"; toast("O áudio não carregou. Confira o arquivo/backup e toque em ▶ de novo."); });
   pAudio.addEventListener("timeupdate",()=>{
     if(isFinite(pAudio.duration)&&pAudio.duration>0){ $("#pRange").value=String(Math.round(pAudio.currentTime/pAudio.duration*1000)); }
     $("#pNow").textContent=fmt(pAudio.currentTime);
