@@ -221,11 +221,11 @@ nav.tabs button svg{width:18px;height:18px}
 .lib-title{font-family:var(--f-display);font-size:16px;line-height:1.2;overflow-wrap:anywhere}
 .lib-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .lib-actions button{justify-content:center;padding:8px 6px;font-size:13px}
-.k-stage{text-align:center;align-items:center;background:radial-gradient(100% 90% at 50% 0%,rgba(124,58,160,.5),rgba(24,17,31,.2)),linear-gradient(180deg,var(--panel-2),var(--panel))}
+.k-stage{text-align:center;align-items:center;border-radius:22px;background:radial-gradient(ellipse 70% 45% at 50% 0%,rgba(123,77,255,.35),transparent 70%),radial-gradient(ellipse 60% 40% at 50% 108%,rgba(201,162,39,.25),transparent 70%),#060a18;min-height:min(68dvh,620px)}
 .k-cover{width:min(62vw,260px);aspect-ratio:1;border-radius:18px;object-fit:cover;border:1px solid rgba(217,178,111,.5);box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .k-lyric{min-height:132px;display:flex;flex-direction:column;justify-content:center;gap:8px;width:100%}
 .k-lyric .prev,.k-lyric .next{color:var(--muted);font-size:16px}
-.k-lyric .cur{font-family:var(--f-display);font-weight:800;font-size:clamp(24px,7vw,36px);line-height:1.2;color:var(--brass);text-wrap:balance}
+.k-lyric .cur{font-family:var(--f-display);font-weight:800;font-size:clamp(28px,7.6vw,52px);line-height:1.12;max-width:22ch;margin:auto;text-wrap:balance;background:linear-gradient(90deg,#d8b46a var(--p,0%),#fff var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent}.k-seek{width:100%;accent-color:#d8b46a;height:28px}
 .k-plain{max-height:240px;overflow:auto;text-align:left;white-space:pre-wrap;width:100%}
 .k-count{font-family:var(--f-display);font-weight:800;font-size:64px;color:var(--brass)}
 .k-queue{display:flex;flex-direction:column;gap:8px}
@@ -249,73 +249,6 @@ nav.tabs button svg{width:18px;height:18px}
 .lead:first-of-type{border-top:none;padding-top:0}
 .lead a.chip{padding:9px 13px;text-decoration:none;display:inline-flex;align-items:center;min-height:38px}
 .alv20 details{border-top:1px solid var(--line);padding-top:10px}.alv20 summary{font-size:15px;color:var(--ink);min-height:44px;display:flex;align-items:center}.alv20 .seg{flex-wrap:wrap;overflow:visible}.alv20 button{min-height:44px}.alv20 .warn{color:var(--warn)}.alv20 .oktxt{color:var(--ok)}
-
-/* ===== v19 candidata: experiência streaming Alvathom (sem copiar marca alheia) ===== */
-.wrap{max-width:1100px}
-header.top{gap:10px}
-.top-tools{display:flex;gap:8px;align-items:center}
-.searchbar{flex:1;display:flex;align-items:center;gap:8px;background:rgba(24,17,31,.75);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:48px}
-.searchbar input{border:none!important;background:transparent!important;box-shadow:none!important;padding:10px 0!important;font-size:16px}
-.theme-btn{flex:none;min-height:48px;padding:10px 16px;font-size:15px}
-.profile-btn{flex:none;width:48px;height:48px;justify-content:center;border-radius:50%;font-size:20px;padding:0}
-.hero{position:relative;border-radius:22px;overflow:hidden;border:1px solid rgba(217,178,111,.4);min-height:300px;display:flex;align-items:flex-end;
-  background:radial-gradient(90% 120% at 85% 0%,rgba(185,138,214,.55),rgba(75,36,99,.25) 55%,rgba(14,10,19,.2)),linear-gradient(160deg,#3a1c52,#160d20 70%)}
-.hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
-.hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,10,19,.05),rgba(14,10,19,.88) 78%)}
-.hero .in{position:relative;padding:22px;display:flex;flex-direction:column;gap:8px;width:100%}
-.hero .kicker{font-family:var(--f-mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#f1d9a4}
-.hero h2{font-size:clamp(30px,7vw,46px);line-height:1.02;color:#fff}
-.hero .meta{color:#e8dcc8;font-size:15px}
-.hero .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
-.hero .acts button{min-height:52px;padding:12px 22px;font-size:16px}
-.rowsec{display:flex;flex-direction:column;gap:10px}
-.rowsec>h3{font-size:20px;display:flex;align-items:center;gap:8px}
-.rail{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.scard{flex:0 0 168px;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;text-align:left;padding:0;border:none;background:none;border-radius:16px;min-height:0}
-.scard .art{position:relative;width:168px;height:168px;border-radius:16px;overflow:hidden;border:1px solid var(--line);
-  background:linear-gradient(150deg,#4b2463,#1d1229 75%);display:grid;place-items:center;color:var(--brass);font-size:52px;transition:transform .15s,box-shadow .15s}
-.scard:hover .art,.scard:focus-visible .art{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.45);border-color:rgba(217,178,111,.6)}
-.scard .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.scard .art .badge{position:absolute;left:8px;bottom:8px;background:rgba(10,7,14,.78);color:#f1d9a4;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px}
-.scard b{font-family:var(--f-display);font-size:16px;line-height:1.2;overflow-wrap:anywhere}
-.scard span.sub{font-size:13px;color:var(--muted);line-height:1.3}
-.scard.wide{flex-basis:240px}.scard.wide .art{width:240px;height:150px;font-size:44px}
-.statusline{display:flex;gap:8px;flex-wrap:wrap}
-.statusline .chip{font-size:12.5px;padding:7px 12px}
-nav.tabs .in{max-width:760px;grid-template-columns:repeat(5,1fr)}
-nav.tabs button{font-size:12.5px;min-height:66px}
-nav.tabs button svg{width:24px;height:24px}
-@media (max-width:640px){
-  .menu-panel{top:auto;left:0;right:0;bottom:0;width:100%;max-height:88vh;border-right:none;border-top:1px solid rgba(217,178,111,.45);border-radius:22px 22px 0 0}
-  .hero{min-height:270px}.scard{flex-basis:148px}.scard .art{width:148px;height:148px}
-  .scard.wide{flex-basis:216px}.scard.wide .art{width:216px;height:140px}
-  h1{font-size:30px}.tagline{display:none}
-}
-/* ===== Modo Dia: claro, contraste alto, identidade roxo/dourado ===== */
-body[data-theme="light"]{
-  --bg:#f7f2e9; --panel:#fffdf8; --panel-2:#ffffff; --ink:#241631; --muted:#5d4a6b; --line:#e2d5c3;
-  --brass:#8a5a12; --brass-2:#6e460c; --brass-ink:#fff8ea; --plum:#6d28a8; --plum-deep:#4b2463; --soft:#f1e7d7;
-  --ok:#146c3c; --warn:#8a5a00; --bad:#b4232e; --wave:#8a5a12; --wave-dim:#d8c6ab;
-  --gold:linear-gradient(135deg,#a8741f 0%,#8a5a12 55%,#6e460c 100%);
-  color-scheme:light;
-  background:radial-gradient(120% 60% at 50% -10%,rgba(185,138,214,.30),rgba(185,138,214,0) 60%),var(--bg) fixed;
-}
-body[data-theme="light"] .panel{box-shadow:0 8px 24px rgba(75,36,99,.12)}
-body[data-theme="light"] input[type=text],body[data-theme="light"] input[type=number],body[data-theme="light"] input[type=password],body[data-theme="light"] input[type=url],body[data-theme="light"] input[type=date],body[data-theme="light"] select,body[data-theme="light"] textarea{background:#fff}
-body[data-theme="light"] select option{background:#fff;color:var(--ink)}
-body[data-theme="light"] .searchbar{background:#fff}
-body[data-theme="light"] .proj-pick{background:rgba(255,253,248,.9)}
-body[data-theme="light"] nav.tabs{background:rgba(255,253,248,.92);border-top-color:rgba(138,90,18,.35)}
-body[data-theme="light"] #playerBar{background:rgba(255,253,248,.96)}
-body[data-theme="light"] .menu-panel{background:var(--panel)}
-body[data-theme="light"] .pin-card{background:var(--panel)}
-body[data-theme="light"] .scard .art{background:linear-gradient(150deg,#7b3fa8,#3a1c52 78%);color:#f1d9a4}
-body[data-theme="light"] .hero .meta{color:#f3e9d6}
-body[data-theme="light"] button.primary{color:#fff8ea}
-body[data-theme="light"] .chip.brass{color:#fff8ea}
-body[data-theme="light"] .seg button[aria-selected="true"]{background:var(--plum);color:#fff}
-body[data-theme="light"] .toast{background:#241631;color:#f7f2e9}
-
 </style>
 </head>
 <body>
@@ -328,11 +261,6 @@ body[data-theme="light"] .toast{background:#241631;color:#f7f2e9}
       <button class="icon" id="menuBtn" type="button" title="Menu — todas as salas" aria-label="Abrir menu com todas as salas" aria-expanded="false">☰</button>
     </div>
     <p class="tagline">Música que toca almas</p>
-    <div class="top-tools">
-      <label class="searchbar"><span aria-hidden="true">🔎</span><input id="homeSearch" type="text" placeholder="Buscar música, projeto, jingle…" aria-label="Buscar no estúdio" autocomplete="off"></label>
-      <button class="theme-btn" id="themeBtn" type="button" aria-label="Alternar modo dia e noite">☀️ Dia</button>
-      <button class="profile-btn" id="profileBtn" type="button" title="Perfil e PIN" aria-label="Perfil e PIN">👤</button>
-    </div>
     <div class="proj-pick">
       <select id="projSel" aria-label="Projeto atual"></select>
       <button class="icon" id="newProj" title="Novo projeto" aria-label="Novo projeto">＋ Novo</button>
@@ -382,13 +310,9 @@ const lsSet = (k,v) => { try{ v ? localStorage.setItem(k,v) : localStorage.remov
    v11 = 20 melhorias · v12 = Suno V6.1/V6.1 Wild · v13 = versões nas Configurações
    v14 = nuvem automática (abrir/voltar/música nova).
    v15 = voz padrão salva + seletor de voz sempre no Criar.
-   v16 = sala Jingles (empresas) + sala DJ Mixer com efeitos sonoros.
-   v17 = Estúdio IA (arranjo/efeitos no Escritor) + prévia de voz 10s no Criar,
-   mesclado do index enviado sem perder Jingles/DJ/Drive/PIN/Canta Comigo.
-   v18 = Music AI (Moises) opcional: chave só neste aparelho, teste grátis
-   e separar voz/instrumental no Lapidador, sempre com confirmação de custo. */
-const APP_VERSION="v19", APP_VERSION_DATA="17/12/2026";
-const APP_VERSION_NOTA="Layout streaming: Início com destaque e fileiras, busca, barra de 5 itens, Mais com todas as salas e modo Dia/Noite. Publicada em 17/12/2026 com aprovação de Carlos";
+   v16 = sala Jingles (empresas) + sala DJ Mixer com efeitos sonoros. */
+const APP_VERSION="v16", APP_VERSION_DATA="16/12/2026";
+const APP_VERSION_NOTA="Nova sala Jingles para empresas e DJ Mixer com 2 decks, crossfader e efeitos sonoros";
 
 /* ---------- mapa de vozes ---------- */
 /* [rótulo, descrição enviada no estilo, vocal_gender da Kie: m/f/""]
@@ -729,12 +653,12 @@ async function readZip(file){
 function audioExt(t){ const m=/\.([a-z0-9]{2,4})$/i.exec(t.name||""); if(m) return m[1].toLowerCase(); const ty=t.type||""; return ty.includes("wav")?"wav":ty.includes("mp4")||ty.includes("m4a")?"m4a":ty.includes("ogg")?"ogg":"mp3"; }
 
 /* ---------- estado ---------- */
-const S = { drafts:[], takes:[], catalog:[], musicas:[], musQ:"", musEstilo:"", musSelo:"", musSort:"recentes", musShowArch:false, musView:lsGet("alv.musView")||"grade", cur:null, tab:"inicio", homeQ:"", cfg:false, menu:false, unlocked:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
+const S = { drafts:[], takes:[], catalog:[], musicas:[], musQ:"", musEstilo:"", musSelo:"", musSort:"recentes", musShowArch:false, musView:lsGet("alv.musView")||"grade", cur:null, tab:"escritor", cfg:false, menu:false, unlocked:false, persisted:false, lap:{ takeId:null, buffer:null, name:"" } };
 const curDraft = () => S.drafts.find(d=>d.id===S.cur);
 const draftTakes = () => S.takes.filter(t=>t.projectId===S.cur).sort((a,b)=>a.number-b.number);
 function newDraft(extra){
   return Object.assign({ id:uid(), title:"", idea:"", genreSpace:"Samba rock", musicalKey:"G Maior", bpm:96,
-    vocalType:defaultVoice(), instrumental:defaultVoice()==="instrumental_apenas", arrangementNotes:"", stylePrompt:"", lyrics:"", notes:"", fxReverb:35, fxDelay:20, fxBrilho:60, fxNotes:"",
+    vocalType:defaultVoice(), instrumental:defaultVoice()==="instrumental_apenas", arrangementNotes:"", stylePrompt:"", lyrics:"", notes:"",
     createdAt:now(), updatedAt:now() }, extra||{});
 }
 let saveT; function saveDraftSoon(){ const d=curDraft(); if(!d) return; d.updatedAt=now(); clearTimeout(saveT); saveT=setTimeout(()=>{ dbPut("drafts",d); renderProjSel(); },500); }
@@ -1089,18 +1013,16 @@ function renderMenu(){
     h("span",{class:"menu-txt"},h("b",{text:label}),h("small",{text:desc})),
     current?h("span",{class:"chip brass",text:"você está aqui"}):null);
   const panel=h("div",{class:"menu-panel",role:"dialog","aria-modal":"true","aria-label":"Menu do estúdio"},
-    h("div",{class:"labelbar"},h("h3",{text:"Mais — todas as salas"}),
+    h("div",{class:"labelbar"},h("h3",{text:"☰ Salas do estúdio"}),
       h("button",{type:"button",class:"icon ghost","aria-label":"Fechar menu",onclick:closeMenu},"✕")),
     h("p",{class:"small muted",text:"Toque numa sala para ir direto. 🔒 pede seu PIN."}),
-    [["escritor","✎"],["jingles","📣"],["dj","🎚️"],["takes","🎧"],["lapidador","🎛️"],["catalogo","🗂️"],["pro","⭐"]]
-      .map(([id,ico])=>{ const label=(TABS.find(t=>t[0]===id)||[])[1]||id;
-        return item(PROTECTED_TABS.has(id)?"🔒":ico, label, MENU_DESC[id]||"", ()=>{ closeMenu(); go(id); }, S.tab===id); }),
+    kieSaldoCard(),
+    nuvemCard(),
+    TABS.map(([id,label])=>item(PROTECTED_TABS.has(id)?"🔒":"♪", label, MENU_DESC[id]||"", ()=>{ closeMenu(); go(id); }, S.tab===id)),
     h("div",{class:"menu-sep"}),
     item("📊","Resultados","Origens, parceiros, conversão e comissão 🔒",()=>{ closeMenu(); go("parceiros"); }, S.tab==="parceiros"),
     item("⚙","Configurações","Chaves da IA e instalar o app 🔒",()=>{ closeMenu(); openCfg(); }, S.cfg),
     item("⤓","Backup","Salvar ou restaurar tudo (no Catálogo) 🔒",()=>{ closeMenu(); go("catalogo"); }, false),
-    kieSaldoCard(),
-    nuvemCard(),
     hasPin()
       ? (S.unlocked
           ? item("🔓","Bloquear agora","Fecha Catálogo, PRO, chaves e backup",lockNow,false)
@@ -1118,149 +1040,6 @@ function lockedPanel(what){
     h("div",{class:"row",style:"justify-content:center"},
       h("button",{type:"button",class:"primary big",onclick:()=>requireUnlock(()=>render())}, hasPin() ? "🔐 Desbloquear com PIN" : "🔐 Criar PIN e abrir")),
     h("p",{class:"small muted",text:"Trava local neste aparelho — não é segurança de servidor."}));
-}
-
-
-/* ---------- Music AI (Moises) — OPCIONAL, pago por uso ----------
-   Docs oficiais (16/12/2026): api.music.ai/v1, chave no header Authorization
-   (sem "Bearer"). GET /application testa a chave GRÁTIS, sem processar áudio.
-   Separar voz+instrumental: GET /upload (URL assinada) -> PUT do arquivo ->
-   POST /job workflow music-ai/stems-vocals-accompaniment -> GET /job/:id.
-   A chave fica só neste aparelho (localStorage), atrás do PIN nas
-   Configurações, e NUNCA vai no código, no backup ou em print.
-   Nada é enviado nem cobrado sem confirmação explícita do Carlos. */
-const MUSIC_AI_API="https://api.music.ai/v1";
-const MUSIC_AI_WORKFLOW="music-ai/stems-vocals-accompaniment";
-/* Estimativa conservadora p/ confirmar antes: voz US$ 0,07/min + instrumental
-   US$ 0,05/min (tabela oficial music.ai/pricing). O valor final é o da conta. */
-const MUSIC_AI_USD_MIN=0.12;
-const cleanMusicAiKey=v=>String(v||"").trim().replace(/^Bearer\s+/i,"").replace(/\s+/g,"");
-const musicAiKey=()=>cleanMusicAiKey(lsGet("alv.musicAiKey"));
-function musicAiCustoTexto(seg){
-  const min=Math.max(seg,0)/60, usd=min*MUSIC_AI_USD_MIN;
-  return "≈ US$ "+usd.toFixed(2).replace(".",",")+" ("+fmt(seg)+" de áudio × até US$ 0,12/min estimado)";
-}
-async function musicAiFetch(path,opts={},keyOverride){
-  const key=cleanMusicAiKey(keyOverride||musicAiKey());
-  if(!key) throw Object.assign(new Error("Cole a chave da Music AI em ⚙ Configurações primeiro."),{code:"sem-chave"});
-  let r;
-  try{ r=await fetch(path.startsWith("http")?path:MUSIC_AI_API+path,{...opts,headers:{Authorization:key,...(opts.body?{"Content-Type":"application/json"}:{}),...(opts.headers||{})}}); }
-  catch{ throw Object.assign(new Error("Sem conexão com a Music AI. Confira a internet. Se continuar, a Music AI pode não aceitar pedidos direto do navegador neste aparelho — nesse caso nada foi cobrado e o Suno/Kie segue normal."),{code:"network"}); }
-  let data=null; try{ data=await r.json(); }catch{}
-  if(!r.ok){
-    const msg=r.status===401 ? "Chave recusada pela Music AI. Copie de novo em music.ai (Configurações → Applications), sem mandar print dela." :
-      r.status===402||r.status===403 ? "A Music AI recusou por saldo/permissão da conta. Confira créditos em music.ai/pricing antes de tentar de novo." :
-      r.status===404 ? "A Music AI não achou esse pedido/workflow. Nada novo foi criado agora." :
-      r.status===422||r.status===400 ? "A Music AI não aceitou os dados do pedido. Confira o arquivo e tente de novo." :
-      "A Music AI respondeu com erro (HTTP "+r.status+").";
-    throw Object.assign(new Error(msg),{code:r.status,data});
-  }
-  return data;
-}
-/* Teste GRÁTIS da chave: GET /application só identifica a aplicação. */
-async function checkMusicAiKey(keyOverride){
-  const data=await musicAiFetch("/application",{method:"GET"},keyOverride);
-  return data?.name||"aplicação Music AI";
-}
-function musicAiPanel(){
-  const st=h("div",{class:"status"});
-  const has=!!musicAiKey();
-  const inp=h("input",{type:"password",id:"musicAiKey",name:"music-ai-api-key",autocomplete:"new-password",autocapitalize:"none",autocorrect:"off",spellcheck:"false",placeholder:has?"Chave já salva neste aparelho (cole outra para trocar)":"Cole aqui a chave da Music AI"});
-  const saveBtn=h("button",{type:"button",class:"primary",onclick:async e=>{
-    const btn=e.currentTarget, v=cleanMusicAiKey(inp.value);
-    if(/[•·*]{3,}/.test(inp.value)){ st.className="status err"; st.textContent="Você colou a chave escondida (com pontinhos), não a chave inteira. Copie a chave completa em music.ai e cole aqui, sem mandar print."; return; }
-    if(v.length<16){ st.className="status err"; st.textContent="A chave parece incompleta. Volte a music.ai (Configurações → Applications), use copiar e cole de novo aqui."; return; }
-    btn.disabled=true; btn.textContent="Testando chave (grátis)…"; st.className="status"; st.textContent="Conferindo a chave na Music AI, sem processar áudio e sem gastar…";
-    try{
-      const nome=await checkMusicAiKey(v);
-      if(!lsSet("alv.musicAiKey",v)) throw new Error("Este navegador não deixou salvar.");
-      inp.value=""; toast("Music AI ligada ✓"); st.className="status ok";
-      st.textContent="Chave aceita ✓ ("+nome+"). Fica só neste aparelho. Para separar voz/instrumental: Lapidador → escolha o take → Music AI.";
-      setTimeout(render,900);
-    }catch(err){
-      if(err.code==="network" && lsSet("alv.musicAiKey",v)){ inp.value=""; st.className="status err"; st.textContent="Chave salva, mas não deu para testar agora (sem conexão ou navegador bloqueou). Toque em Testar chave quando a internet voltar."; setTimeout(render,1400); }
-      else { st.className="status err"; st.textContent=err.message+" A chave NÃO foi salva."; }
-    }finally{ btn.disabled=false; btn.textContent="Salvar e testar chave (grátis)"; }
-  }},"Salvar e testar chave (grátis)");
-  const testBtn=has?h("button",{type:"button",onclick:async e=>{
-    const btn=e.currentTarget; btn.disabled=true; btn.textContent="Testando (grátis)…";
-    try{ const nome=await checkMusicAiKey(); st.className="status ok"; st.textContent="Chave aceita pela Music AI ✓ ("+nome+"). Teste grátis, nada processado."; }
-    catch(err){ st.className="status err"; st.textContent=err.message; }
-    finally{ btn.disabled=false; btn.textContent="Testar chave (grátis)"; }
-  }},"Testar chave (grátis)"):null;
-  const delBtn=has?h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ lsSet("alv.musicAiKey",""); toast("Chave da Music AI apagada"); render(); }},"Apagar chave"):null;
-  return h("section",{class:"panel",style:"margin:8px 0;padding:12px","aria-label":"Music AI opcional"},
-    h("h3",{style:"margin:0 0 4px",text:"🎚️ Music AI (Moises) — opcional"}),
-    h("p",{class:"small muted",text:"Separa voz e instrumental de um take pronto (útil p/ karaokê, Canta Comigo e remix). É pago por minuto na sua conta Music AI, com crédito pré-pago — o app mostra a estimativa e pede confirmação antes de enviar qualquer áudio. Sem chave, nada muda: Suno/Kie e o Lapidador grátis seguem iguais."}),
-    h("ol",{class:"small muted",style:"margin:6px 0;padding-left:20px"},
-      h("li",null,"Crie a conta e a chave em ",h("a",{href:"https://music.ai/pricing/",target:"_blank",rel:"noopener"},"music.ai/pricing")," (Configurações → Applications). Não cole a chave no chat nem mande print."),
-      h("li",{text:"Cole a chave aqui uma vez só. Ela fica neste aparelho, atrás do PIN."}),
-      h("li",{text:"No Lapidador, escolha o take e toque em Separar voz e instrumental. Confira o custo e confirme."})),
-    h("label",{class:"f",for:"musicAiKey"},"Chave da Music AI"+(has?" · ligada ✓":""),inp),
-    h("div",{class:"row"},saveBtn,testBtn,delBtn),st);
-}
-/* Painel de stems no Lapidador. Só envia após confirm() com custo estimado. */
-function musicAiStemsPanel(t,buf){
-  const st=h("div",{class:"status"});
-  const dur=buf?.duration||0;
-  if(!musicAiKey()){
-    return h("section",{class:"panel","aria-label":"Music AI separar voz e instrumental"},
-      h("h3",{text:"🎚️ Separar voz e instrumental (Music AI)"}),
-      h("p",{class:"small muted",text:"Opcional e pago por uso na sua conta Music AI ("+musicAiCustoTexto(dur)+" neste take). Cole a chave uma vez em Configurações para ligar. Sem chave, o Lapidador grátis continua igual e nada é enviado."}),
-      h("div",{class:"row"},h("button",{type:"button",onclick:openCfg},"⚙ Abrir Configurações e colar a chave")));
-  }
-  const btn=h("button",{type:"button",class:"primary",onclick:async e=>{
-    const b=e.currentTarget;
-    const ok=confirm("Separar voz e instrumental na Music AI (PAGO)?\n\nTake: #"+t.number+" · "+(t.name||"")+"\nDuração: "+fmt(dur)+"\nCusto estimado: "+musicAiCustoTexto(dur)+"\n(voz US$ 0,07/min + instrumental US$ 0,05/min na tabela oficial; o valor final é o da sua conta Music AI)\n\nO áudio deste take será enviado à Music AI para processar. Os dois arquivos voltam como novos takes neste projeto.\n\nToque OK só se quer pagar este processamento.");
-    if(!ok){ st.className="status"; st.textContent="Cancelado. Nada foi enviado nem cobrado."; return; }
-    b.disabled=true;
-    try{
-      st.className="status"; st.textContent="Preparando envio seguro…";
-      const up=await musicAiFetch("/upload",{method:"GET"});
-      if(!up?.uploadUrl||!up?.downloadUrl) throw new Error("A Music AI não devolveu o endereço de envio. Nada foi processado.");
-      st.textContent="Enviando o áudio do take…";
-      const put=await fetch(up.uploadUrl,{method:"PUT",headers:{"Content-Type":t.blob.type||"audio/mpeg"},body:t.blob});
-      if(!put.ok) throw new Error("O envio do áudio falhou (HTTP "+put.status+"). Nenhum job foi criado.");
-      st.textContent="Separando voz e instrumental… pode levar alguns minutos. Não feche o app.";
-      const created=await musicAiFetch("/job",{method:"POST",body:JSON.stringify({name:((curDraft()?.title||"Faixa")+" — voz/instrumental").slice(0,120),workflow:MUSIC_AI_WORKFLOW,params:{inputUrl:up.downloadUrl},metadata:{app:"estudio-alvathom",take:String(t.number)}})});
-      const jobId=created?.id;
-      if(!jobId) throw new Error("A Music AI não devolveu o número do pedido. Confira em music.ai antes de tentar de novo, para não pagar duas vezes.");
-      let job=null;
-      for(let i=0;i<90;i++){
-        await new Promise(r=>setTimeout(r,5000));
-        job=await musicAiFetch("/job/"+encodeURIComponent(jobId),{method:"GET"});
-        if(job.status==="SUCCEEDED") break;
-        if(job.status==="FAILED") throw new Error("A Music AI falhou neste áudio"+(job.error?.message?": "+job.error.message:"")+". Confira o saldo/arquivo em music.ai.");
-        st.textContent="Separando… ("+(job.status==="QUEUED"?"na fila":"processando")+") pode levar alguns minutos. Não feche o app.";
-      }
-      if(!job||job.status!=="SUCCEEDED") throw new Error("Demorou demais para conferir aqui. O pedido pode ter ficado pronto em music.ai — confira lá antes de repetir, para não pagar duas vezes.");
-      const res=job.result||{};
-      const partes=[["vocals","voz"],["accompaniments","instrumental"],["accompaniment","instrumental"],["instrumental","instrumental"]];
-      const vistos=new Set(); let n=0;
-      const base=(curDraft()?.title||"faixa").replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"faixa";
-      for(const [campo,rotulo] of partes){
-        const url=res[campo];
-        if(!url||vistos.has(rotulo)) continue;
-        vistos.add(rotulo);
-        st.textContent="Baixando "+rotulo+"…";
-        const r=await fetch(url);
-        if(!r.ok) throw new Error("Não deu para baixar o arquivo de "+rotulo+". O resultado segue em music.ai.");
-        const blob=await r.blob();
-        const ext=(blob.type||"").includes("wav")?"wav":(blob.type||"").includes("mpeg")?"mp3":"wav";
-        await importTakes([new File([blob],base+" ("+rotulo+" Music AI)."+ext,{type:blob.type||"audio/wav"})],{source:"Music AI · stems",stem:rotulo,musicAiJob:jobId});
-        n++;
-      }
-      if(!n) throw new Error("A Music AI terminou, mas não devolveu os arquivos esperados. Confira o resultado em music.ai.");
-      st.className="status ok"; st.textContent="Pronto ✓ "+n+" arquivo(s) salvos como novos takes neste projeto. Veja na sala Takes.";
-      toast("Voz/instrumental prontos ✓");
-    }catch(err){
-      st.className="status err"; st.textContent=err.message||"Falhou na Music AI. Nada novo foi criado agora.";
-    }finally{ b.disabled=false; }
-  }},"🎚️ Separar voz e instrumental (pago)");
-  return h("section",{class:"panel","aria-label":"Music AI separar voz e instrumental"},
-    h("h3",{text:"🎚️ Separar voz e instrumental (Music AI)"}),
-    h("p",{class:"small muted",text:"Chave ligada ✓ · custo estimado neste take: "+musicAiCustoTexto(dur)+". Você confirma antes de enviar; os arquivos voltam como novos takes (voz p/ conferir a boca/karaokê, instrumental p/ cantar por cima)."}),
-    h("div",{class:"row"},btn),st);
 }
 
 /* ---------- configurações ---------- */
@@ -1289,7 +1068,6 @@ function versoesPanel(){
       linha("🎵 Suno via Kie.ai","Modelo escolhido neste aparelho: "+sunoAtual+" · chave "+(kieLigada?"ligada ✓":"não salva")+". Disponíveis: "+sunoLista+". Para trocar: Criar → Suno (Kie.ai) → Modelo do Suno."),
       linha("🎤 Voz padrão das músicas",voiceLabel(defaultVoice())+" (salva neste aparelho). Para trocar: Criar → Voz padrão das músicas. Vale para a música atual e para as próximas."),
       linha("🖼️ Capa com IA via Kie.ai","Modelo: "+capaModelo+" · quadrada 4K"),
-      linha("🎚️ Music AI (Moises) — opcional","Separar voz/instrumental no Lapidador · chave "+(safe(()=>!!musicAiKey(),false)?"ligada ✓":"não salva")+" · pago por minuto, sempre com confirmação de custo. Para ligar/trocar: Configurações → Music AI."),
       linha("✍️ IA de texto (Escritor e parceiros)",iaTexto),
       linha("☁️ Google Drive (nuvem privada)","Drive API v3 · escopo drive.file (só os arquivos criados pelo app)"),
       linha("🎛️ Gerador grátis no Kaggle","ACE-Step, instalado do GitHub na sessão do Kaggle (sem versão fixa dentro do app)"),
@@ -1317,7 +1095,6 @@ function cfgPanel(){
       return h("div",{class:"check",style:"justify-content:space-between"},
         h("span",null,h("b",{text:p.name}),h("span",{class:"small muted",text:" · "+(has?"ligada ✓":p.site)})),
         has?h("button",{type:"button",class:"icon ghost danger",onclick:()=>{ lsSet(p.ls,""); toast("Chave da "+p.name+" apagada"); render(); }},"Apagar"):null); })),
-    musicAiPanel(),
     drivePanel(),
     h("div",{class:"menu-sep"}),
     h("h3",{text:"🔐 PIN das áreas protegidas"}),
@@ -1346,22 +1123,12 @@ const TABS = [
   ["catalogo","Catálogo",'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'],
   ["pro","PRO",'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],
 ];
-const NAV5 = [
-  ["inicio","Início",'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>'],
-  ["musico","Criar",'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
-  ["musicas","Músicas",'<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'],
-  ["cantacomigo","Canta",'<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'],
-  ["mais","Mais",'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'],
-];
-const MAIS_TABS = new Set(["escritor","jingles","takes","lapidador","dj","catalogo","pro","parceiros"]);
 function renderTabs(){
   const box=$("#tabs"); box.textContent="";
-  for(const [id,label,svg] of NAV5){
-    const current = id==="mais" ? (MAIS_TABS.has(S.tab)||S.cfg) : S.tab===id;
-    const b=h("button",{type:"button","aria-current":current?"page":null,"aria-label":label,
-      onclick:()=>{ if(id==="mais"){ S.menu=true; renderMenu(); } else go(id); }});
+  for(const [id,label,svg] of TABS){
+    const b=h("button",{type:"button","aria-current":S.tab===id?"page":null,onclick:()=>go(id)});
     b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+svg+'</svg>';
-    b.append(h("span",{text:label})); box.append(b);
+    b.append(h("span",{text:label+(PROTECTED_TABS.has(id)&&isLocked()?" 🔒":"")})); box.append(b);
   }
 }
 function go(tab){
@@ -1378,104 +1145,6 @@ function renderProjSel(){
 $("#projSel").addEventListener("change",e=>{ S.cur=e.target.value; lsSet("alv.cur",S.cur); stopAll(); render(); });
 $("#newProj").addEventListener("click",async()=>{ const d=newDraft({title:"Nova faixa"}); S.drafts.push(d); await dbPut("drafts",d); S.cur=d.id; lsSet("alv.cur",S.cur); S.tab="escritor"; render(); toast("Projeto criado"); });
 
-/* ---------- v19: Início streaming + tema Dia/Noite ---------- */
-function applyTheme(t){
-  const tema = t==="light" ? "light" : "dark";
-  document.body.dataset.theme = tema;
-  lsSet("alv.theme", tema);
-  const b=$("#themeBtn");
-  if(b){ b.textContent = tema==="light" ? "🌙 Noite" : "☀️ Dia";
-    b.setAttribute("aria-label", tema==="light" ? "Mudar para modo noite" : "Mudar para modo dia"); }
-  const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute("content", tema==="light" ? "#f7f2e9" : "#0e0a13");
-}
-function initTheme(){
-  applyTheme(lsGet("alv.theme") || "dark");
-  $("#themeBtn")?.addEventListener("click",()=>{
-    applyTheme(document.body.dataset.theme==="light" ? "dark" : "light");
-    toast(document.body.dataset.theme==="light" ? "☀️ Modo dia ligado" : "🌙 Modo noite ligado");
-  });
-  $("#profileBtn")?.addEventListener("click",()=>{ S.menu=true; renderMenu(); });
-  const busca=$("#homeSearch");
-  if(busca){
-    busca.addEventListener("input",e=>{ S.homeQ=e.target.value.trim().toLowerCase();
-      if(S.tab!=="inicio"){ S.tab="inicio"; lsSet("alv.tab","inicio"); }
-      render(); const b2=$("#homeSearch"); if(b2){ b2.focus(); b2.setSelectionRange(b2.value.length,b2.value.length); } });
-    busca.addEventListener("keydown",e=>{ if(e.key==="Enter" && busca.value.trim()){ S.musQ=busca.value.trim(); go("musicas"); } });
-  }
-}
-function scard({title,sub,img,icon,badge,wide,onclick}){
-  const art=h("span",{class:"art"}, img?h("img",{src:img,alt:"Capa de "+title}):h("span",{"aria-hidden":"true",text:icon||"♪"}),
-    badge?h("span",{class:"badge",text:badge}):null);
-  return h("button",{type:"button",class:"scard"+(wide?" wide":""),onclick,"aria-label":title},
-    art, h("b",{text:title}), sub?h("span",{class:"sub",text:sub}):null);
-}
-function railSec(titulo, cards, vazio){
-  if(!cards.length && !vazio) return null;
-  return h("section",{class:"rowsec"}, h("h3",{text:titulo}),
-    cards.length ? h("div",{class:"rail"},cards) : h("p",{class:"small muted",text:vazio}));
-}
-function roomInicio(root){
-  const q=(S.homeQ||"").toLowerCase();
-  const bate=t=>!q || String(t||"").toLowerCase().includes(q);
-  const drafts=S.drafts.slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
-  const atual=curDraft()||drafts[0];
-  const musicas=(S.musicas||[]).filter(m=>!m.archived);
-  const capaAtual = atual ? (musicas.find(m=>(m.title||"").toLowerCase()===(atual.title||"").toLowerCase())?.capaThumb||"") : "";
-  const wrap=h("div",{class:"wrap",style:"gap:22px"});
-  /* destaque grande */
-  wrap.append(h("section",{class:"hero","aria-label":"Destaque"},
-    capaAtual?h("img",{class:"bg",src:capaAtual,alt:""}):null,
-    h("div",{class:"shade"}),
-    h("div",{class:"in"},
-      h("span",{class:"kicker",text:"♪ Alvathom Music · Continue criando"}),
-      h("h2",{text:atual?(atual.title||"Sem título"):"Sua próxima música começa aqui"}),
-      h("p",{class:"meta",text:atual?((atual.genreSpace||"")+(atual.bpm?" · "+atual.bpm+" BPM":"")+(atual.musicalKey?" · "+atual.musicalKey:"")):"Escreva a ideia, gere a música e cante com a família."}),
-      h("div",{class:"acts"},
-        h("button",{type:"button",class:"primary",onclick:()=>go("escritor")},"▶ Continuar no Escritor"),
-        h("button",{type:"button",onclick:()=>go("musico")},"🎵 Criar música"),
-        h("button",{type:"button",class:"ghost",style:"color:#fff;border-color:rgba(255,255,255,.5)",onclick:()=>go("cantacomigo")},"🎤 Canta Comigo")))));
-  /* saldo e nuvem discretos */
-  const saldo=kieSaldoCache(); const nuv=nuvemContagem();
-  wrap.append(h("div",{class:"statusline"},
-    h("span",{class:"chip",text:"💳 Saldo Kie: "+(saldo?saldo.credit+" créditos":"conferir no Mais")}),
-    h("span",{class:"chip",text:"☁️ "+nuv.nuvem+" na nuvem · "+nuv.local+" só neste aparelho"}),
-    h("span",{class:"chip",text:S.unlocked?"🔓 Áreas desbloqueadas":"🔒 PIN protege Catálogo, PRO e chaves"})));
-  const abrirDraft=d=>()=>{ S.cur=d.id; lsSet("alv.cur",d.id); go("escritor"); };
-  wrap.append(railSec("▶ Continuar criando",
-    drafts.filter(d=>bate(d.title)).slice(0,12).map(d=>scard({title:d.title||"Sem título",
-      sub:(d.genreSpace||"")+(d.bpm?" · "+d.bpm+" BPM":""),icon:"✎",badge:d.id===S.cur?"atual":null,onclick:abrirDraft(d)})),
-    "Nenhum projeto ainda. Toque em ＋ Novo no topo."));
-  wrap.append(railSec("🎵 Minhas músicas",
-    musicas.filter(m=>bate(m.title)).slice(0,16).map(m=>scard({title:m.title||"Sem título",
-      sub:(m.code||"")+(m.estilo?" · "+m.estilo:""),img:m.capaThumb||"",icon:"♪",
-      badge:m.cloud==="nuvem"?"☁️ nuvem":null,onclick:()=>{ S.musQ=m.title||""; go("musicas"); }})),
-    "Nenhuma música na biblioteca ainda."));
-  const jingles=jgLista();
-  wrap.append(railSec("📣 Jingles para empresas",
-    [scard({title:"Novo jingle",sub:"Briefing, letra e prompt",icon:"📣",badge:"empresas",onclick:()=>go("jingles")}),
-     ...jingles.filter(j=>bate(j.empresa)).slice(0,10).map(j=>scard({title:j.empresa||"Jingle",
-       sub:j.status||"",icon:"📣",onclick:()=>go("jingles")}))]));
-  wrap.append(railSec("🎤 Canta Comigo",
-    musicas.filter(m=>bate(m.title)).slice(0,12).map(m=>scard({title:m.title||"Sem título",
-      sub:"Karaokê da família",img:m.capaThumb||"",icon:"🎤",wide:true,onclick:()=>go("cantacomigo")})),
-    "Suba uma música para cantar junto."));
-  const ferramentas=[["escritor","✎","Da ideia à letra"],["musico","🎵","Suno, Kaggle ou manual"],
-    ["jingles","📣","Jingle para empresas"],["dj","🎚️","2 decks e efeitos"],["takes","🎧","Comparar versões"],
-    ["lapidador","🎛️","Cortar e melhorar"],["catalogo","🗂️","ISRC, capas e backup"],["pro","⭐","Agentes e direitos"]];
-  wrap.append(railSec("🧰 Ferramentas do estúdio",
-    ferramentas.filter(([id])=>bate((TABS.find(t=>t[0]===id)||[])[1])).map(([id,ico,sub])=>{
-      const label=(TABS.find(t=>t[0]===id)||[])[1]||id;
-      return scard({title:label+(PROTECTED_TABS.has(id)&&isLocked()?" 🔒":""),sub,icon:ico,wide:true,onclick:()=>go(id)}); })));
-  const recentes=[...drafts.slice(0,6).map(d=>({t:d.title||"Sem título",s:"Projeto · "+(d.genreSpace||""),fn:abrirDraft(d),ico:"✎"})),
-    ...musicas.slice(0,6).map(m=>({t:m.title||"Sem título",s:"Música · "+(m.code||""),img:m.capaThumb||"",fn:()=>{S.musQ=m.title||"";go("musicas");},ico:"♪"}))];
-  wrap.append(railSec("🕘 Recentes",
-    recentes.filter(r=>bate(r.t)).slice(0,12).map(r=>scard({title:r.t,sub:r.s,img:r.img||"",icon:r.ico,onclick:r.fn}))));
-  if(q && !drafts.some(d=>bate(d.title)) && !musicas.some(m=>bate(m.title)))
-    wrap.append(h("div",{class:"empty",text:"Nada encontrado para “"+S.homeQ+"”. Apague a busca para ver tudo."}));
-  root.append(wrap);
-}
-
 function render(){
   renderTabs(); renderProjSel(); renderMenu();
   const room=$("#room"); room.textContent="";
@@ -1484,8 +1153,8 @@ function render(){
   if(PROTECTED_TABS.has(S.tab) && (isLocked() || !hasPin())){
     room.append(lockedPanel({catalogo:"Catálogo",pro:"PRO",parceiros:"Resultados",jingles:"Jingles"}[S.tab]||"Área")); paintMics(); return;
   }
-  if(!curDraft() && S.tab!=="inicio" && S.tab!=="musicas" && S.tab!=="cantacomigo" && S.tab!=="parceiros" && S.tab!=="jingles" && S.tab!=="dj"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
-  ({inicio:roomInicio,escritor:roomEscritor,musico:roomMusico,jingles:roomJingles,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,dj:roomDj,catalogo:roomCatalogo,pro:roomPro,parceiros:roomParceiros})[S.tab](room);
+  if(!curDraft() && S.tab!=="musicas" && S.tab!=="cantacomigo" && S.tab!=="parceiros" && S.tab!=="jingles" && S.tab!=="dj"){ room.append(h("div",{class:"empty",text:"Crie um projeto com ＋ Novo para começar."})); return; }
+  ({escritor:roomEscritor,musico:roomMusico,jingles:roomJingles,musicas:roomMusicas,cantacomigo:roomCantaComigo,takes:roomTakes,lapidador:roomLapidador,dj:roomDj,catalogo:roomCatalogo,pro:roomPro,parceiros:roomParceiros})[S.tab](room);
   paintMics();
 }
 function head(eyebrow,title,desc){ return h("div",{class:"room-head"},h("span",{class:"eyebrow",text:eyebrow}),h("h2",{text:title}),desc?h("p",{class:"muted small",text:desc}):null); }
@@ -1963,22 +1632,6 @@ function alv20Panel(){ const d=curDraft(); const a=hookAnalysis(d); const prompt
   h("p",{class:"small muted",text:"Player fixo, EQ/bypass, trim, fades, waveform tocável, normalização, limitador e exportação WAV ficam no Lapidador e no rodapé."}));
 }
 
-
-/* ---------- ESTÚDIO IA (mesclado do index enviado, v17) ----------
-   Arranjo + efeitos editáveis por projeto; entram no estilo final
-   enviado ao gerador. Não substitui nenhuma sala da v16. */
-function estudioIaPanel(d){
-  if(d.fxReverb==null)d.fxReverb=35; if(d.fxDelay==null)d.fxDelay=20; if(d.fxBrilho==null)d.fxBrilho=60; if(d.fxNotes==null)d.fxNotes="";
-  const slider=(label,key)=>{ const val=h("span",{class:"mono small",text:d[key]+"%"});
-    const inp=h("input",{type:"range",min:"0",max:"100",value:String(d[key]),"aria-label":label,oninput:e=>{d[key]=Number(e.target.value); val.textContent=d[key]+"%"; saveDraftSoon();}});
-    return h("label",{class:"f"},label+" ",val,inp); };
-  const notas=h("textarea",{rows:2,placeholder:"Ex.: eco suave no fim do refrão, entrada limpa",oninput:e=>{d.fxNotes=e.target.value; saveDraftSoon();}}); notas.value=d.fxNotes||"";
-  return h("section",{class:"panel",id:"estudio-ia"},
-    h("h3",{text:"🎛️ Estúdio IA — Arranjo & Efeitos"}),
-    h("p",{class:"small muted",text:"Ajuste o clima da produção. Reverb, eco e brilho entram no prompt de estilo que vai ao Suno/Kie junto do ritmo e da voz."}),
-    h("div",{class:"grid"},slider("Reverb / Espaço","fxReverb"),slider("Eco / Delay","fxDelay"),slider("Brilho / Presença","fxBrilho")),
-    h("label",{class:"f"},"Notas de efeitos",notas));
-}
 function roomEscritor(root){
   const d=curDraft();
   const st=h("div",{class:"status",id:"ai-status"});
@@ -2002,7 +1655,6 @@ function roomEscritor(root){
     h("section",{class:"panel"},
       areaWithMic("Letra","lyrics",{cls:"lyrics",rows:12,ph:"[Intro]\n[Verse]\n[Chorus]\n[Bridge]\n[Outro]",extra:[h("button",{class:"icon ghost",type:"button",onclick:()=>speak(curDraft().lyrics||""),"aria-label":"Ouvir letra"},"🔊 Ouvir")]}),
       field("Prompt de estilo (inglês, vai para o gerador)","stylePrompt","textarea",{rows:3,ph:"Escolha o ritmo: o estilo em inglês aparece aqui"})),
-    estudioIaPanel(d),
     alv20Panel(),
     sentinelaPanel(),
     h("section",{class:"panel"},
@@ -2036,8 +1688,7 @@ function finalStyle(d){
   const extra=sp && !(rit && normTxt(sp).startsWith(normTxt(rit[1]))) ? sp : "";
   /* O ritmo escolhido abre o estilo enviado, sempre. Antes ia só o
      stylePrompt guardado, que podia ser de outro ritmo. */
-  const fx=[(d.fxReverb??35)>=55?"spacious reverb":(d.fxReverb??35)>=20?"warm reverb":"dry intimate mix",(d.fxDelay??20)>=40?"audible echo delay":(d.fxDelay??20)>=10?"subtle delay":"",(d.fxBrilho??60)>=55?"bright vocal presence":(d.fxBrilho??60)>=30?"balanced brightness":"warm dark tone"].filter(Boolean).join(", ");
-  return [rit?rit[1]:(d.genreSpace||""), d.bpm?d.bpm+" BPM":"", vocal, extra, fx, d.musicalKey||""].filter(Boolean).join(", ").slice(0,500);
+  return [rit?rit[1]:(d.genreSpace||""), d.bpm?d.bpm+" BPM":"", vocal, extra, d.musicalKey||""].filter(Boolean).join(", ").slice(0,500);
 }
 function autoNegativeTags(d){
   const e=rhythmEntry(d.genreSpace); if(!e) return "";
@@ -2299,21 +1950,8 @@ function voicePicker(d){
     setDefaultVoice(e.target.value,d); saveDraftSoon();
     toast("Voz padrão salva: "+voiceLabel(d.vocalType)); render();
   }}, Object.entries(VOCALS).map(([k,v])=>h("option",{value:k,text:v[0],selected:atual===k})));
-  const prevSt=h("span",{class:"small muted",text:"0:00 / 0:10"});
-  let prevTimer=null;
-  const pararPrev=()=>{ try{speechSynthesis.cancel();}catch{} clearInterval(prevTimer); prevTimer=null; prevSt.textContent="0:00 / 0:10"; };
-  const ouvirPrev=()=>{ if(!("speechSynthesis" in window)){ toast("Prévia de voz não existe neste navegador."); return; }
-    pararPrev();
-    const u=new SpeechSynthesisUtterance("Alô, alô! Essa é a prévia da voz escolhida para a sua próxima música Alvathom. Presta atenção no refrão!");
-    u.lang="pt-BR"; const v=speechSynthesis.getVoices().find(x=>/pt[-_]BR/i.test(x.lang)); if(v)u.voice=v;
-    const g=voiceGender(atual); u.pitch=g==="f"?1.15:g==="m"?0.85:1; u.rate=0.95;
-    speechSynthesis.speak(u);
-    const t0=Date.now(); prevTimer=setInterval(()=>{ const s=Math.min(10,Math.floor((Date.now()-t0)/1000)); prevSt.textContent="0:"+String(s).padStart(2,"0")+" / 0:10"; if(s>=10)pararPrev(); },250);
-  };
   return h("section",{class:"panel",id:"voice-picker"},
     h("label",{class:"f",for:"f-voiceDefault"},"🎤 Voz padrão das músicas (salva neste aparelho)",sel),
-    h("div",{class:"row"},h("button",{type:"button",onclick:ouvirPrev},"▶ Ouvir 10s"),h("button",{type:"button",class:"ghost",onclick:pararPrev},"■ Parar"),prevSt),
-    h("p",{class:"small muted",text:"A prévia é a voz falada do aparelho, só para conferir o clima — o timbre cantado vem do gerador (Suno/Kie) e pode variar."}),
     h("p",{class:"small muted",text:(d.instrumental&&atual!=="instrumental_apenas"?"Agora está marcado só instrumental: escolher uma voz aqui desliga o instrumental. ":"")+"Vale para esta música e para as próximas — troque quando quiser. No Personalizado o app também manda masculino/feminino ao Suno; dueto e coral vão descritos no estilo. É perfil genérico do gerador, não clonagem de voz de pessoa real."}));
 }
 function roomMusico(root){
@@ -2624,7 +2262,6 @@ function roomLapidador(root){
     h("div",{class:"row"},prev,h("button",{type:"button",onclick:()=>exp(true)},"Salvar como novo take"),h("button",{type:"button",onclick:()=>exp(false)},"⤓ Baixar WAV"),
       h("button",{type:"button",class:"ghost",onclick:()=>{ Object.assign(L,{gain:100,low:0,mid:0,high:0,start:0,end:buf.duration,fin:0.5,fout:2,bypass:false,normalize:false}); S.lap.seek=null; stopPreview(); render(); }},"Zerar ajustes")),
     status));
-  wrap.append(musicAiStemsPanel(t,buf));
   root.append(wrap);
   requestAnimationFrame(redraw);
 }
@@ -2771,7 +2408,7 @@ function roomCatalogo(root){
       h("span",{class:"chip",text: days===null?"Nenhum backup feito ainda": days===0?"Último backup: hoje":"Último backup: há "+days+" dia"+(days>1?"s":"")})),
     S.persisted ? null : h("p",{class:"small muted",text:"Para o Android não apagar o estúdio quando faltar espaço, instale o app na tela inicial (⚙ lá em cima). Até lá, o backup é sua garantia."}),
     h("p",{class:"small muted",text:"\"Backup com áudios\" gera um arquivo .zip com dados, takes e capas originais."}),
-    h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),h("button",{type:"button",onclick:()=>{ if(confirm("Backup SEM áudios guarda só textos e fichas. As músicas e takes NÃO vão nele. Continuar?")) exportBackup(false); }},"⤓ Só dados (sem áudios)"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup"),h("button",{type:"button",class:"ghost",onclick:()=>saveFile("index.html",new Blob(["<!DOCTYPE html>\n"+document.documentElement.outerHTML],{type:"text/html"}))},"💾 Baixar index.html")),
+    h("div",{class:"row"},h("button",{type:"button",class:"primary",onclick:()=>exportBackup(true)},"⤓ Backup com áudios"),h("button",{type:"button",onclick:()=>{ if(confirm("Backup SEM áudios guarda só textos e fichas. As músicas e takes NÃO vão nele. Continuar?")) exportBackup(false); }},"⤓ Só dados (sem áudios)"),imp,h("button",{type:"button",class:"ghost",onclick:()=>imp.click()},"Restaurar backup")),
     h("p",{class:"small muted",text:"Sobre o ISRC: o código BR-AVT é interno, para organizar. Para lançar nas plataformas, use o ISRC que sua distribuidora ou associação (UBC, Abramus etc.) emitir e troque no campo acima."})));
   root.append(wrap);
 }
@@ -4034,8 +3671,9 @@ function startKaraoke(entry){
 function paintKaraoke(){
   if(S.tab!=="cantacomigo"||!K.active) return;
   const box=$("#kLyric"); if(!box) return;
-  const lines=P.lrcLines;
-  if(!lines.length) return;
+  let lines=P.lrcLines;
+  if(!lines.length){ const m=kSong(); const txt=(m?.letra||"").split(/\n+/).map(x=>x.trim()).filter(Boolean); const dur=pAudio.duration||1; lines=txt.map((text,i)=>({t:dur*i/Math.max(1,txt.length),text})); if(!lines.length) lines=[{t:0,text:"♪ ♪ ♪"}]; }
+  const seek=$("#kSeek"); if(seek&&pAudio.duration) seek.value=String(Math.round(1000*pAudio.currentTime/pAudio.duration));
   const t=pAudio.currentTime+K.offset;
   let i=-1; for(let j=0;j<lines.length;j++){ if(lines[j].t<=t) i=j; else break; }
   const set=(id,txt)=>{ const el=$(id); if(el&&el.textContent!==txt) el.textContent=txt; };
@@ -4063,11 +3701,11 @@ function roomCantaComigo(root){
       h("p",{class:"small muted",text:m.code+" V"+m.version+(m.estilo?" · "+m.estilo:"")+
         (K.current?" · cantando: "+K.current.singer:"")}),
       h("div",{class:"k-count",id:"kCount",text:K.active?"🎤":""}),
-      m.lrc?h("div",{class:"k-lyric",id:"kLyric"},
+      h("div",{class:"k-lyric",id:"kLyric"},
           h("div",{class:"prev",id:"kPrev"}),
           h("div",{class:"cur",id:"kCur",text:K.active?"♪ ♪ ♪":"Toque em Cantar para começar"}),
-          h("div",{class:"next",id:"kNext"}))
-        :h("div",{class:"k-plain copybox",text:m.letra||"Sem letra sincronizada nesta música. Cole o LRC na ficha (Músicas → Lista / ficha) para a letra acompanhar a música."}),
+          h("div",{class:"next",id:"kNext",text:m.lrc?"":"Letra acompanha pelo tempo da música"})),
+      h("input",{class:"k-seek",id:"kSeek",type:"range",min:"0",max:"1000",value:"0","aria-label":"Progresso da música",oninput:e=>{if(pAudio.duration)pAudio.currentTime=pAudio.duration*e.target.value/1000}}),
       h("p",{class:"small muted mono",id:"kTime",text:""}),
       h("div",{class:"row",style:"justify-content:center"},
         h("button",{type:"button",class:"primary big",onclick:()=>{
@@ -4163,7 +3801,8 @@ async function loadAll(){
   memStore.drafts=S.drafts.slice(); memStore.takes=S.takes.slice(); memStore.catalog=S.catalog.slice(); memStore.musicas=S.musicas.slice();
 }
 (async()=>{
-  S.tab="inicio"; S.cur=lsGet("alv.cur")||null; /* v19: abre no Início streaming */
+  S.tab=lsGet("alv.tab")||"escritor"; S.cur=lsGet("alv.cur")||null;
+  if(!TABS.some(t=>t[0]===S.tab)) S.tab="escritor";
   await loadAll();
   if(!S.drafts.length){
     const d=newDraft({ title:"Balanço de Sábado (exemplo)", idea:"Exemplo: samba rock sobre o baile de sábado, a roda abrindo e o casal girando no salão. Apague e escreva a sua ideia.",
@@ -4176,7 +3815,6 @@ async function loadAll(){
   }
   if(!S.drafts.find(d=>d.id===S.cur)) S.cur=S.drafts.slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""))[0].id;
   await askPersist();
-  initTheme();
   render(); restorePlayer();
   scheduleAutoSyncDrive("abertura",1200,true); /* abriu o app: confere a nuvem sozinho */
   const days=daysSinceBackup(), hasWork=S.takes.some(t=>!t.demo)||S.drafts.length>1;
